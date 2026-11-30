@@ -9,9 +9,11 @@ Run all tests with `conda activate myenv && python -m pytest`.
 ## 0. Decisions and access (team / organizer)
 
 - [ ] Confirm constraint set (proposed C4 + C5 + C7; D6 in `DECISIONS.md`).
-- [ ] Request the organizer dataset (signed agreement) and inventory its actual files and fields.
-- [ ] Download UBFC-rPPG (dataset 2) as the first public baseline; check terms.
-- [ ] Ask the organizer: `.mat` v7.3 or video by reference? `process_round1.m` vs `.py`? Exact Round 1 submission folder mapping?
+- [x] Request the organizer dataset (signed agreement) and inventory its actual files and fields (videos inventoried 2026-11-30, see `DATASET_DESIGN.md`).
+- [ ] Obtain from the organizer: reference HR/SpO₂ files, meaning of Task1/2/3, lux for Bright/Med/Dim, data-collection protocol, missing Annexure 1 rows 2–3, MATLAB starter app.
+- [ ] Download UBFC-rPPG (datasets 1 and 2) and AiPEX rPPG biases into `datasets/raw/`; record licence, citation and terms.
+- [ ] Inventory both public datasets like the organizer set (files, subjects, resolution, fps, label format) and add to `DATASET_DESIGN.md`.
+- [ ] Ask the organizer: `.mat` v7.3 or video by reference? `process_round1.m` vs `.py` (official list says "MATLAB/Python script")? Exact Round 1 submission folder mapping?
 - [ ] Confirm Pi model and camera.
 
 ## 1. Frontend (`acquisition`, `vision`, `roi`, `buffer`)
@@ -54,7 +56,11 @@ Run all tests with `conda activate myenv && python -m pytest`.
 | Task | Acceptance check |
 |---|---|
 | Paired metrics: MAE, RMSE, Pearson r, Bland–Altman (bias, LoA, sample SD N−1), subject-level summary | Hand-computed fixture matches; coverage/failure rate reported |
+| Dataset adapters (organizer SRMC, UBFC-rPPG, AiPEX) → one canonical manifest | Every clip has source, subject, resolution, measured fps and label type; unknown fields left empty, not guessed |
 | Reference alignment for UBFC (PPG/HR + timestamps) via a dataset adapter | Alignment provenance logged; no index-only alignment |
+| Subject-disjoint splits per dataset, frozen and versioned before any tuning | No subject appears in two splits; organizer test subjects never used for tuning |
+| Multi-dataset evaluation: per-dataset metrics first, then pooled; label-level matched (per-video mean HR for all, per-window HR where a waveform/HR series exists) | Tables report n subjects/clips per dataset; pooled result never shown alone |
+| Leave-one-dataset-out: tune settings/thresholds on two datasets, test on the third, for each choice of held-out dataset | Gap between in-dataset and held-out results reported per method |
 | Degradation generator: C4 bicubic VGA/QVGA, C5 frame-skip 10 fps + ≤500 kbps re-encode, C7 landmark-aligned lower-face occlusion (≥40 %) | Output resolution/fps/bitrate verified; clips tagged `simulated` with parent ID |
 | Baseline vs constrained comparison table per method (GREEN, POS, CHROM) | Same frozen config across all conditions |
 

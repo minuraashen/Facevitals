@@ -85,6 +85,25 @@ Missing labels remain null/masked. Do not infer demographic categories from appe
 6. Train with balanced source/subject sampling. Use PPG supervision only when genuine aligned waveform exists; use separate HR-only objective or exclude as appropriate.
 7. Select on validation, freeze weights and thresholds. Evaluate on held-out subjects and an unseen dataset; report source-specific, pooled and constraint-stratified metrics, sample counts and failures.
 
+### Combining datasets (organizer SRMC, UBFC-rPPG, AiPEX)
+
+All three may be combined; the official document allows any similar public dataset. Before use, record each dataset's licence, citation and terms, and document every dataset in the report.
+
+- **Round 1 has no trained model.** GREEN/POS/CHROM are fixed. Combining datasets means tuning the few chosen settings (quality thresholds, window length, ROI choice) on a balanced mix of datasets, then testing on each one. Training on combined data matters later, for neural models.
+- **Subject-disjoint splits within each dataset.** Freeze them before tuning. The organizer set is the primary target, and its test subjects are never used for tuning.
+- **Report per dataset first, then pooled.** A pooled number is never shown alone, so that failure on one source (for example darker skin tones in AiPEX) stays visible.
+- **Leave-one-dataset-out.** Tune on two datasets and test on the third, rotating through all three. This is the generalisation evidence.
+- **Balance the sources when tuning.** Weight or sample per dataset so the largest source does not dominate.
+- **Match the label level.** Labels differ by dataset:
+
+| Dataset | Reference available | Evaluation level |
+|---|---|---|
+| UBFC-rPPG | PPG waveform + HR time series (Annexure 1) | Per-window HR and per-video mean HR; waveform checks |
+| AiPEX rPPG biases | Mean HR per video only (Annexure 1) | Per-video mean HR only |
+| Organizer SRMC | Not yet received | Decide once references arrive |
+
+Every dataset is evaluated on per-video mean HR; per-window metrics only where a time-resolved reference exists.
+
 Suggested starting within-dataset split 70/15/15 by subject if sample size permits; use grouped CV for small sets. Example cross-dataset test: train UBFC/PURE, hold out MMPD (if untouched); multi-source training may instead reserve independent competition/local recordings. Never use the same holdout for tuning and final reporting. Track synthetic descendants with parent ID; do not split them separately. Constraint-degraded clips (C1/C4/C5/C7 official recipes) are derived records: `measured_vs_simulated = simulated`, parent recording ID, recipe name and parameters, and the parent's split.
 
 ## Storage policy
