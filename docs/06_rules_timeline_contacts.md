@@ -6,7 +6,7 @@
 | Call for participation | from 11 Sep 2026 |
 | Team registration deadline | 25 Oct 2026 |
 | Training & starter code — brainstorming session | TBD (held; slides dated ~5 Nov) |
-| **Round 1 submission deadline** | **~~30 Nov~~ → 6 Dec 2026** (extended by one week, announced at/after intro session; confirm officially) |
+| **Round 1 submission deadline** | **~~30 Nov~~ → 6 Dec 2026** (extended by one week, **confirmed by official email**) |
 | Round 1 result declaration | ~~05 Dec 2026~~ likely shifted (TBC) |
 | **Round 2 submission deadline** | **16 Jan 2027** |
 | Round 2 result declaration | 21 Jan 2027 |

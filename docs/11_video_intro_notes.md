@@ -22,7 +22,7 @@ Source: summary of the organizers' intro / training session video (provided by t
 ## New information not in the PDFs
 | # | Item | Impact |
 |---|---|---|
-| 1 | **Round 1 deadline extended by one week → 6 Dec 2026** (team-reported; confirm on the official channel) | Update plan; result date likely shifts too |
+| 1 | **Round 1 deadline extended by one week → 6 Dec 2026** (**confirmed by official email**) | Update plan; result date likely shifts too |
 | 2 | Organizer dataset size: **1,909 participants**, 3 skin tones × 3 lighting × 3 tasks | Much larger than the PDFs imply; still only 3 skin tones → C2 needs public data for Fitzpatrick I/II and VI extremes |
 | 3 | **Private test set** held by organizers (+ possibly live feed) | Answers open question 16 in [10](10_ambiguities_open_questions.md): our code must run end-to-end on **unseen videos** → robust, no per-subject hand tuning, no hard-coded paths |
 | 4 | Test clips are **full videos of ~30 s** | Design the HR window around 30 s (one estimate per video **plus** a per-second trace); SpO₂ starter's 0–30 s sampling matches this |

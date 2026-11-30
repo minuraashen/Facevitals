@@ -2,6 +2,9 @@
 
 "Pick **any one** route — and **document it clearly**." (Rule book §3; training slide.) All datasets used, provided or self-collected, must be clearly documented. Organizer Q&A: **any dataset can be used** (incl. UBFC-rPPG, PURE, VIPL-HR, MCD-rPPG, or own videos).
 
+> **Team decision (30 Nov 2026):** we will **not** record our own dataset. We use the **organizer dataset and/or public open-access datasets** (UBFC-rPPG Sets 1 & 2, rPPG-biases, and others if they help). IRB and consent paperwork is therefore not needed. We still need the organizer agreement and self-attestation form, and public-dataset licences, citations and a screen recording of the process.
+> Note: the slide says "Pick **any one** route", but the organizer Q&A says "any dataset can be used". If we combine the organizer dataset with public ones, document each source separately in the report.
+
 ## Route 1 — Organizer dataset (Sri Ramachandra)
 - Clinical recordings from **Sri Ramachandra Hospital, Tamil Nadu (Chennai), India**. Ethical clearance **IEC/23/FEB/177/08** already obtained.
 - To get it: **execute a copyright and legal agreement** with the organizers **and** submit the **Dataset Access & Self-Attestation form**, then approach the primary organizer (Dr. Vijay Jeyakumar).
@@ -19,7 +22,7 @@
 
 → This is the only listed source with **BP ground truth**, so it is very likely needed for Round 3.
 
-## Route 2 — Own dataset
+## Route 2 — Own dataset *(not used by our team: no own recordings, so no IRB needed)*
 - Follow **IRB / national ethics procedures** of our own country ("IRB ethical clearance is **mandatory** if any human participation is involved").
 - **Informed consent from every participant.**
 - **Submit IRB documents in the first round** of judging. Ethical documents are verified during evaluation.

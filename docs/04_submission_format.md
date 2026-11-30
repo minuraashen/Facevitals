@@ -88,5 +88,5 @@ Round1_Baseline/
   report.pdf  (IEEE conference format)
   slides.pptx
   demo_video.mp4
-  IRB/ or dataset licence/attestation docs
+  dataset_docs/  (organizer self-attestation, public licences + citations, process screen recording)
 ```

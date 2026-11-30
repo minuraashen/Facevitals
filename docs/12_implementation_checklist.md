@@ -4,8 +4,8 @@
 - [ ] Team registered on SPS platform; all members signed SP/VIP Cup T&Cs; supervisor signed COI form
 - [ ] ≥ 3 undergrads are IEEE SPS members (until competition end)
 - [ ] Complimentary MATLAB licence requested (even if pipeline is Python — useful for `.mat`, constraint sims, Simulink/RPi)
-- [ ] Dataset route chosen and documented: organizer agreement + self-attestation / IRB + consent / public licences + citations + screen recording
-- [ ] If own data: IRB docs ready **for Round 1**
+- [x] Dataset route chosen: **organizer dataset and/or public open-access datasets; no own recordings** (so no IRB needed)
+- [ ] Document the route: organizer agreement + self-attestation form; public licences + citations + screen recording of the full process
 - [ ] Request organizer dataset early (only listed source with **BP** ground truth)
 
 ## Round 1 — HR (deadline 6 Dec 2026 — extended from 30 Nov)

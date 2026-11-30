@@ -43,8 +43,7 @@ Status legend: ✅ resolved · 🟡 resolved by our interpretation (state it in 
 2. **(Blocking for public data)** Can we include public-dataset videos (UBFC) in the submission, or should we cite them and screen-record instead?
 3. For simulated constraints, should we submit the original raw video, the degraded video, or both, along with the simulation script?
 4. How is the private test run: do they call our main function on their videos? What input and output interface do they expect?
-5. Please confirm in writing that the Round 1 deadline is now **6 Dec 2026**.
-6. *(Later)* Which folder is Round 3's? Is per-subject BP calibration with a cuff allowed? When will the organizer dataset with BP be available? Is a length or format specified for the demo video?
+5. *(Later)* Which folder is Round 3's? Is per-subject BP calibration with a cuff allowed? When will the organizer dataset with BP be available? Is a length or format specified for the demo video?
 
 ## User's own unclear points
 - **What exactly is `target_video.mp4`?** Not defined. Our reading: the video(s) we evaluated on and report results for, i.e. our held-out **test split** (subjects never used for training or validation). This is separate from the organizers' **private** test set, which they run our code on themselves. The starter code also opens `VideoReader('target_video.mp4')`, so it is simply "the video being processed".
