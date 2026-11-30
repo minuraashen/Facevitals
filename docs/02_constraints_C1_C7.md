@@ -117,3 +117,13 @@ Note: compression smooths exactly the tiny colour changes rPPG needs — documen
 
 ## Choosing constraints — recommendation
 Cheapest to *simulate and evaluate* credibly: **C4** (resize), **C5** (ffmpeg), **C1** (gain + noise), **C7** (synthetic patch). **C3** is a pure CV/tracking problem largely decoupled from signal extraction. **C2** and **C6** need real labelled subjects (skin type / age) — feasible with the rPPG-biases dataset (India + Sierra Leone) for C2, or the organizer dataset. Since constraints may never be dropped later, pick ones we can keep supporting through SpO₂ and BP.
+
+## ✅ Team decision (30 Nov 2026): **C1 + C4 + C5**
+| Constraint | Why | How we simulate (on raw, unmasked videos) |
+|---|---|---|
+| **C1 Low light (≤ 50 lux)** | Organizer dataset already has low-light recordings; explicitly named in the system requirements | Gamma/gain reduction to ≤ 50 lux equivalent + Gaussian/Poisson sensor noise; plus real low-light clips |
+| **C4 Low resolution (≤ VGA, QVGA stress)** | Pure downscaling, no special subjects; supports edge story | Resize to 640×480 and 320×240 |
+| **C5 Low bandwidth (≤ 500 kbps, ≤ 10 fps)** | ffmpeg re-encode; ties into Raspberry Pi / remote deployment | H.264 at ≤ 500 kbps, frame rate ≤ 10 fps (≥ 6 fps Nyquist floor) |
+
+Not chosen for Round 1: C2, C3, C6 and C7. C6 needs subjects aged 60+, and C7 conflicts with the "raw, unmasked" video rule. Any of them can be **added** in later rounds, but these three can **never be dropped**, so they must keep working for SpO₂ (R2) and BP (R3).
+Note: C5's low frame rate hurts BP morphology and PTT in Round 3 — plan for it early.

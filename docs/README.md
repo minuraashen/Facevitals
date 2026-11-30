@@ -18,7 +18,7 @@ When the rule book and slides disagree, the rule book wins unless the slide is a
 | # | File | Read it when… |
 |---|---|---|
 | 01 | [01_problem_statement.md](01_problem_statement.md) | You need the "what and why" in one place |
-| 02 | [02_constraints_C1_C7.md](02_constraints_C1_C7.md) | Choosing / implementing / simulating constraints |
+| 02 | [02_constraints_C1_C7.md](02_constraints_C1_C7.md) | Choosing / implementing / simulating constraints — **chosen: C1 + C4 + C5** |
 | 03 | [03_rounds_tasks_evaluation.md](03_rounds_tasks_evaluation.md) | Planning what each round must deliver and how it's scored |
 | 04 | [04_submission_format.md](04_submission_format.md) | Packaging files, `.mat` variables, naming, folders |
 | 05 | [05_datasets_and_ethics.md](05_datasets_and_ethics.md) | Picking data, IRB/consent, recording protocol |

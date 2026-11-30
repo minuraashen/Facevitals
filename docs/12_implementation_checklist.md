@@ -14,7 +14,8 @@
 - [ ] Runs end-to-end on unseen ~30 s videos (organizers test on a **private** set): no hard-coded paths, no per-subject tuning
 - [ ] Submitted videos are raw & unmasked; constraint simulations applied in code (keep the simulation script)
 - [ ] Controlled **and** uncontrolled data evaluated
-- [ ] ≥ 2 constraints addressed, simulated per spec, and **justified**; techniques explained per constraint
+- [ ] Constraints **C1 (low light), C4 (low res), C5 (low bandwidth)** addressed, simulated per spec, and **justified**; techniques explained per constraint (decision in [02](02_constraints_C1_C7.md#-team-decision-30-nov-2026-c1--c4--c5))
+- [ ] Output files: `Round1_LowLight_C1.mat`, `Round1_LowResolution_C4.mat`, `Round1_LowBandwidth_C5.mat` (+ `Round1_Baseline_None.mat`); check the constraint-tag format against [04](04_submission_format.md)
 - [ ] Metrics: MAE, RMSE, Pearson r, Bland–Altman (plot + LoA) — per subject, per condition, per stratum
 - [ ] Separate validation and test results; subject-independent splits
 - [ ] Complexity: runtime per frame / fps, model size
