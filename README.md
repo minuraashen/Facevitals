@@ -21,7 +21,7 @@ The code targets Python ≥3.11 so it runs on Raspberry Pi OS Bookworm.
 3. Review [architecture notes](docs/architecture/README.md), [edge diagram](docs/architecture/edge-runtime.svg), [development diagram](docs/architecture/dataset-development.svg), and their Mermaid sources.
 4. Put the official document and research papers in `docs/references/` locally; see [reference index](docs/references/README.md).
 5. Confirm the actual target Pi, dataset access, constraint choices and submission requirements before implementing.
-6. Implement the first milestone: offline and live shared frontend + GREEN/POS + HR evaluation, then profile on the Pi.
+6. Implement the first milestone: offline and live shared frontend + GREEN/POS/CHROM + HR evaluation, then profile on the Pi.
 7. Follow [Round 1 workplan](docs/ROUND1_WORKPLAN.md); record decisions in [DECISIONS.md](docs/DECISIONS.md).
 
 ## Repository layout

@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, decision, reason, status. Revisit by adding a new entry rather than editing old ones.
 
+## 2026-11-30: Round 1 method scope and comparison protocol
+
+| # | Decision | Reason | Status |
+|---|---|---|---|
+| D11 | CHROM moved into Round 1 alongside GREEN and POS; ICA stays later | CHROM paper is local (de Haan 2013), small implementation, cost similar to POS; ICA paper not local and costlier | Accepted |
+| D12 | Every pipeline step is chosen by a one-step-at-a-time comparison (accuracy, coverage, Pi latency) on development data; papers only shortlist candidates | Published speeds/accuracies come from other hardware and settings; full grid search is too costly | Accepted |
+
 ## 2026-11-30: Repository foundation for Round 1
 
 | # | Decision | Reason | Status |

@@ -11,8 +11,8 @@ digraph EdgeRuntime {
  F [label="ROI visibility + image quality"];
  G [label="Bounded raw RGB means, spatial std\n+ metadata buffer"];
  H [label="Optional facial crop buffer",fillcolor="#fff4d9"];
- I [label="Classical rPPG\nGREEN / POS",fillcolor="#dcfce7"];
- I2 [label="CHROM / ICA\n(next, after GREEN/POS evaluated)",style="rounded,dashed,filled",fillcolor="#f3f4f6"];
+ I [label="Classical rPPG\nGREEN / POS / CHROM",fillcolor="#dcfce7"];
+ I2 [label="ICA\n(next, after GREEN/POS/CHROM evaluated)",style="rounded,dashed,filled",fillcolor="#f3f4f6"];
  J [label="Waveform quality"];
  K [label="Quality accepted?",shape=diamond,fillcolor="#fff4d9"];
  NN [label="Neural rPPG + frozen model\n(after Round 2)",style="rounded,dashed,filled",fillcolor="#f3f4f6"];

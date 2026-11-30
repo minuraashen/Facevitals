@@ -9,9 +9,9 @@ Paste `.mmd` content into https://mermaid.live/ or a Mermaid-enabled Markdown re
 
 ## Colour legend (edge runtime)
 
-- Green: active Round 1 path (GREEN/POS, HR estimation).
+- Green: active Round 1 path (GREEN/POS/CHROM, HR estimation).
 - Orange: optional components (facial crop buffer, quality decision).
-- Grey dashed: later work (CHROM/ICA next; neural after Round 2; SpO₂ Round 2; BP Round 3).
+- Grey dashed: later work (ICA next; neural after Round 2; SpO₂ Round 2; BP Round 3).
 - Red: failure handling. Every failure source (sampling below 6 fps or dropped frames, no face or target lost, ROI not visible, low waveform quality) ends in the invalid state, which reports no value. Target change or a long gap resets the signal buffer.
 
 ## Re-rendering

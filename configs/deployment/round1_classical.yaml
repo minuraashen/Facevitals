@@ -27,7 +27,7 @@ buffer:
   reset_on_target_change: true
 
 rppg:
-  methods: [green, pos]              # CHROM, ICA follow after these are evaluated
+  methods: [green, pos, chrom]       # ICA follows after these are evaluated
   pos_window_s: 1.6                  # Wang et al. 2017 (l = 32 at 20 fps)
 
 hr:

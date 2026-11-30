@@ -90,8 +90,8 @@ Use synchronized independent paired measurements. Difference d=prediction−refe
 |---|---|
 | 0 | Confirm Pi model, official dataset access and submission format; agree constraints (C4 + C5 + C7 proposed) and data contracts ✅ contracts drafted |
 | 1 | Shared capture, designated-target tracking, landmark ROI extraction, timestamp buffers; synthetic tests and offline smoke test |
-| 2 | GREEN/POS + HR + metrics; constraint degradation generator; end-to-end baseline on Pi; compare observed accuracy and latency |
-| 3 | Dataset adapters and frozen splits; CHROM/ICA; baseline, constraint and cross-dataset evaluation; Round 1 submission export |
+| 2 | GREEN/POS/CHROM + HR + metrics; constraint degradation generator; end-to-end baseline on Pi; compare observed accuracy and latency |
+| 3 | Dataset adapters and frozen splits; ICA; baseline, constraint and cross-dataset evaluation; Round 1 submission export |
 | 4 | **Before Round 2 (16 Jan 2027):** temporal AC/DC SpO₂ module, B0 and training-mean comparators, HR+SpO₂ export |
 | 5 | After Round 2: review neural papers, select model, train externally, export, numerical parity, Pi profiling; compare modes, optional fallback/fusion only if justified |
 | 6 | SBP/DBP module and clinical evaluation; real-time demo under ≥2 constraints (Round 3 / final) |
