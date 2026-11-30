@@ -34,4 +34,9 @@ Things in the documents that are unclear or contradict each other. Ask the organ
 - Is a demo video length/format specified?
 
 ## User's own unclear points
-*(Add here as they come up.)*
+- **What exactly is `target_video.mp4`?** Not defined in the rule book. Our reading: the video(s) we evaluated on and report results for, i.e. our held-out **test split** (subjects never used for training/validation). This is separate from the organizers' **private** test set, which they run our code on themselves.
+- **Can we redistribute public-dataset videos (e.g. UBFC) inside our submission?** Licences usually forbid it. The rules ask for citation + screen recording of the process for public data, which suggests that may replace re-uploading. Ask the organizers.
+- **For simulated constraints (C4, C5, and C1 on well-lit data), submit the raw video, the degraded video, or both?** Our plan: raw video + the deterministic degradation script; add degraded copies if size allows.
+- **"Raw" means unedited by us, not "well-lit".** A real low-light recording (organizer dataset Low Light split) is itself a raw video for C1.
+
+*(Add more here as they come up.)*

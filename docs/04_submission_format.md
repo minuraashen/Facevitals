@@ -80,7 +80,8 @@ Round1_Baseline/
   process_round1.py            # (+ process_round1.m wrapper if wanted)
   main.py                      # ONE main function that runs baseline + all constraints
   Round1_Baseline_None.mat
-  Round1_LowResolution_C4.mat  # one .mat per condition/constraint
+  Round1_LowLight_C1.mat       # one .mat per condition/constraint
+  Round1_LowResolution_C4.mat
   Round1_LowBandwidth_C5.mat
   Subject01/ target_video.mp4  reference_signal.csv  processed_output.csv
   Subject02/ ...
