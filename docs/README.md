@@ -3,7 +3,7 @@
 IEEE Signal Processing Cup 2027 — **FaceVitals: Contactless, Bias-Robust Estimation of Heart Rate, SpO₂, Blood Pressure from RGB Facial Videos**
 Theme: *Equitable, Edge-Deployable Camera-Based Vital Sign Monitoring* · Sponsor: MathWorks
 
-> ⚠️ **Round 1 submission deadline: 30 November 2026.** (Results 05 Dec 2026.) Check [06_rules_timeline_contacts.md](06_rules_timeline_contacts.md).
+> ⚠️ **Round 1 submission deadline: 6 December 2026** (extended by one week from 30 Nov; results date TBC). Check [06_rules_timeline_contacts.md](06_rules_timeline_contacts.md).
 
 ## Source documents (in repo root, git-ignored)
 | File | What it is | Pages |
@@ -27,7 +27,7 @@ When the rule book and slides disagree, the rule book wins unless the slide is a
 | 08 | [08_starter_code_analysis.md](08_starter_code_analysis.md) | Understanding `ML.py` / `App.py` (BioVision SpO₂ starter) |
 | 09 | [09_technical_background.md](09_technical_background.md) | rPPG theory, HR/SpO₂/BP methods, metrics formulas |
 | 10 | [10_ambiguities_open_questions.md](10_ambiguities_open_questions.md) | Contradictions in the docs + questions to ask organizers |
-| 11 | [11_video_intro_notes.md](11_video_intro_notes.md) | Notes from the competition intro video (to be filled) |
+| 11 | [11_video_intro_notes.md](11_video_intro_notes.md) | Notes from the competition intro video: deadline extension, private test set, 1,909-participant dataset |
 | 12 | [12_implementation_checklist.md](12_implementation_checklist.md) | Master to-do list across all rounds |
 
 ## One-paragraph summary

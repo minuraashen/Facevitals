@@ -11,6 +11,7 @@
 - Camera on tripod **40–60 cm** from a seated subject, **dedicated light source**
 - References: **pulse oximeter, thermometer, BP device** recorded in sync
 - Skin tone classified with the **Von Luschan chart** — **majorly 3 tones** (i.e. limited Fitzpatrick coverage — relevant to C2)
+- Intro video: full organizer dataset = **1,909 participants**, **3 skin tones × 3 lighting conditions × 3 task types** ([11](11_video_intro_notes.md)); access issues reported with Google accounts
 - Preparation: **no anti-pyretics, intense activity, food or drink before capture**
 - Split: **Controlled, Hospital and Low Light** recordings
 - Study design: **Task 1 (Brisk Walk), Task 2 (Staircase Climbing), Task 3 (Sit-ups)** — exercise to vary HR/BP

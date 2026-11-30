@@ -8,9 +8,11 @@
 - [ ] If own data: IRB docs ready **for Round 1**
 - [ ] Request organizer dataset early (only listed source with **BP** ground truth)
 
-## Round 1 — HR (deadline 30 Nov 2026)
+## Round 1 — HR (deadline 6 Dec 2026 — extended from 30 Nov)
 - [ ] Baseline HR pipeline: detection → landmark ROI (forehead + both cheeks) → RGB traces → POS/CHROM (+ GREEN baseline) → band-pass 0.7–3 Hz → spectral HR
 - [ ] Handles no-face frames gracefully
+- [ ] Runs end-to-end on unseen ~30 s videos (organizers test on a **private** set): no hard-coded paths, no per-subject tuning
+- [ ] Submitted videos are raw & unmasked; constraint simulations applied in code (keep the simulation script)
 - [ ] Controlled **and** uncontrolled data evaluated
 - [ ] ≥ 2 constraints addressed, simulated per spec, and **justified**; techniques explained per constraint
 - [ ] Metrics: MAE, RMSE, Pearson r, Bland–Altman (plot + LoA) — per subject, per condition, per stratum

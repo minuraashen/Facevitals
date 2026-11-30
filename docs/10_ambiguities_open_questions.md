@@ -3,7 +3,7 @@
 Things in the documents that are unclear or contradict each other. Ask the organizer (vijayjeyakumar@ieee.org, **CC sp-competitions@listserv.ieee.org**) if any of these blocks us.
 
 ## Inconsistencies found in the documents
-1. **Task 1 vs Round 1.** The rule book describes "Task 1: Controlled-Environment HR Extraction (Ideal Baseline Case)" *and* "Round 1: One Parameter Extraction (HR)" (controlled + uncontrolled). There's only one Round 1 deadline (30 Nov 2026), so Task 1 appears to be **part of the Round 1 submission** (the baseline), with Round 1 adding uncontrolled/constrained conditions. Safest: submit both baseline (`Round1_Baseline_None`) and constrained results.
+1. **Task 1 vs Round 1.** The rule book describes "Task 1: Controlled-Environment HR Extraction (Ideal Baseline Case)" *and* "Round 1: One Parameter Extraction (HR)" (controlled + uncontrolled). There's only one Round 1 deadline (6 Dec 2026, extended from 30 Nov), so Task 1 appears to be **part of the Round 1 submission** (the baseline), with Round 1 adding uncontrolled/constrained conditions. Safest: submit both baseline (`Round1_Baseline_None`) and constrained results.
 2. **Four folders, three rounds.** Directory structure lists `/Round1_Baseline/`, `/Round2_HR_SpO2/`, `/Round3_Constrained/`, `/Round4_FullSystem_Clinical/`, but the competition has 3 rounds and the naming convention defines Round 1–3 only. Possibly a leftover from an older 4-task draft. Use the folder that matches the current round; ask if unsure.
 3. **`.mat` "for Tasks 1 and 2"** — Round 3 uses CSV/live-log deliverables instead; unclear whether a `.mat` is expected for Round 3.
 4. **`process_round1.m` with Python.** Organizer answer: Python allowed, "keep the same file names and structure" — i.e. `process_round1.py` presumably acceptable; but strictly "same file names" could mean literally `.m`. A thin `process_round1.m` that calls Python (`pyrunfile`) would satisfy both readings.
@@ -18,7 +18,7 @@ Things in the documents that are unclear or contradict each other. Ask the organ
 13. **Final venue:** generic rules say "ICASSP or ICIP"; dates table says **ICASSP, 16–21 May 2027**.
 14. **Raspberry Pi** is "recommended, optional", "feasibility will be evaluated further" — yet Round 3 judging includes real-time performance "where a Raspberry Pi is used". Unclear if not using a Pi is penalized.
 15. **Skin-tone tolerance (C2):** "pre-specified tolerance" — *we* must define it (state it up front in the report).
-16. **Validation set vs test set** (judging criteria 2 & 3): not specified whether organizers hold a hidden test set or we define splits. Assume we must report both with subject-independent splits; organizers may also test on their own data.
+16. **Validation set vs test set** (judging criteria 2 & 3): **Partly answered by the intro video** — organizers evaluate on **private test data** (full ~30 s videos, medical-grade reference, possibly a live feed). We still report our own validation results with subject-independent splits; the code must run end-to-end on unseen videos.
 17. **Uncontrolled conditions** in Round 1 aren't defined quantitatively.
 18. **Pilot dataset skin tones** are "majorly 3 tones" — insufficient alone for full Fitzpatrick I–VI coverage (C2).
 
@@ -28,7 +28,8 @@ Things in the documents that are unclear or contradict each other. Ask the organ
 - Must `facial_video` inside the `.mat` contain the full raw frames, or can it reference `target_video.mp4`?
 - Which folder (`Round1_Baseline` etc.) maps to which round given four folders?
 - Is BP calibration with an initial cuff reading per subject allowed in Round 3?
-- Will a hidden test set be provided? If so, in what format?
+- ~~Will a hidden test set be provided?~~ Yes (private, per intro video). In what format will they run our code on it — do they call our main function, or do we receive videos?
+- Submitted videos must be "raw and unmasked" — how should C7 (mask) results be shown: synthetic masks applied in code?
 - Is the organizer dataset (with BP) available to all teams in time for Round 2/3, and what's the process timeline?
 - Is a demo video length/format specified?
 
