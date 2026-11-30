@@ -1,42 +1,53 @@
 # 10 — Ambiguities, Inconsistencies & Open Questions
 
-Things in the documents that are unclear or contradict each other. Ask the organizer (vijayjeyakumar@ieee.org, **CC sp-competitions@listserv.ieee.org**) if any of these blocks us.
+Things in the documents that are unclear or contradict each other. Ask the organizer (vijayjeyakumar@ieee.org, **CC sp-competitions@listserv.ieee.org**) about anything still open that blocks us.
 
-## Inconsistencies found in the documents
-1. **Task 1 vs Round 1.** The rule book describes "Task 1: Controlled-Environment HR Extraction (Ideal Baseline Case)" *and* "Round 1: One Parameter Extraction (HR)" (controlled + uncontrolled). There's only one Round 1 deadline (6 Dec 2026, extended from 30 Nov), so Task 1 appears to be **part of the Round 1 submission** (the baseline), with Round 1 adding uncontrolled/constrained conditions. Safest: submit both baseline (`Round1_Baseline_None`) and constrained results.
-2. **Four folders, three rounds.** Directory structure lists `/Round1_Baseline/`, `/Round2_HR_SpO2/`, `/Round3_Constrained/`, `/Round4_FullSystem_Clinical/`, but the competition has 3 rounds and the naming convention defines Round 1–3 only. Possibly a leftover from an older 4-task draft. Use the folder that matches the current round; ask if unsure.
-3. **`.mat` "for Tasks 1 and 2"** — Round 3 uses CSV/live-log deliverables instead; unclear whether a `.mat` is expected for Round 3.
-4. **`process_round1.m` with Python.** Organizer answer: Python allowed, "keep the same file names and structure" — i.e. `process_round1.py` presumably acceptable; but strictly "same file names" could mean literally `.m`. A thin `process_round1.m` that calls Python (`pyrunfile`) would satisfy both readings.
-5. **Raw video inside `.mat`.** `facial_video` = raw RGB frames — a 60 s 720p 30 fps video is ~5 GB uncompressed. Needs v7.3/HDF5, or ask if a path/reference to `target_video.mp4` suffices.
-6. **Camera distance:** Figure 1 says **95 cm**; Task 1 spec and pilot-study slide say **40–60 cm**.
-7. **Judging criteria count:** "six equally weighted criteria" but "each of the three finalist teams will be scored on the **five** criteria" — table has six. Treat as six.
-8. **Dataset file naming:** rule book `Subject{ID}_{SkinTone}_{Condition}_{Parameter}` (with underscores) vs training slide Q&A `Subject{ID}{SkinTone}{Condition}_{Parameter}` (no underscores) — both cite `Subject014_TypeV_LowLight_HR.csv`, which has underscores → **use underscores**.
-9. **Condition tags differ:** submission naming uses `Baseline, LowLight, LowResolution, LowBandwidth`; dataset naming uses `Controlled, Hospital, LowLight, LowRes`.
-10. **Annexure numbering** jumps from 1 to 4 (datasets 2 and 3 missing from the table).
-11. **Constraint spec C1** lists the three simulation options twice (copy-paste duplicate) — no meaning.
-12. **Eligibility examples** mention the 2023 SP Cup / VIP Cup (template leftover).
-13. **Final venue:** generic rules say "ICASSP or ICIP"; dates table says **ICASSP, 16–21 May 2027**.
-14. **Raspberry Pi** is "recommended, optional", "feasibility will be evaluated further" — yet Round 3 judging includes real-time performance "where a Raspberry Pi is used". Unclear if not using a Pi is penalized.
-15. **Skin-tone tolerance (C2):** "pre-specified tolerance" — *we* must define it (state it up front in the report).
-16. **Validation set vs test set** (judging criteria 2 & 3): **Partly answered by the intro video** — organizers evaluate on **private test data** (full ~30 s videos, medical-grade reference, possibly a live feed). We still report our own validation results with subject-independent splits; the code must run end-to-end on unseen videos.
-17. **Uncontrolled conditions** in Round 1 aren't defined quantitatively.
-18. **Pilot dataset skin tones** are "majorly 3 tones" — insufficient alone for full Fitzpatrick I–VI coverage (C2).
+**Precedence rule we use:** the **training slides** (`SP_Cup_2027_FaceVitals_Training.pdf`) are the **most recent** source, so where they differ from the rule book or the MathWorks slides, **the training slides win**. The intro video ([11](11_video_intro_notes.md)) is used as supporting evidence.
 
-## Questions worth asking the organizer
-- Is Task 1 a separate deliverable or part of Round 1?
-- Is `process_round1.py` acceptable, or must the file literally be `.m`?
-- Must `facial_video` inside the `.mat` contain the full raw frames, or can it reference `target_video.mp4`?
-- Which folder (`Round1_Baseline` etc.) maps to which round given four folders?
-- Is BP calibration with an initial cuff reading per subject allowed in Round 3?
-- ~~Will a hidden test set be provided?~~ Yes (private, per intro video). In what format will they run our code on it — do they call our main function, or do we receive videos?
-- Submitted videos must be "raw and unmasked" — how should C7 (mask) results be shown: synthetic masks applied in code?
-- Is the organizer dataset (with BP) available to all teams in time for Round 2/3, and what's the process timeline?
-- Is a demo video length/format specified?
+Status legend: ✅ resolved · 🟡 resolved by our interpretation (state it in the report) · ❌ still open (ask)
+
+## Inconsistencies, after cross-checking all three PDFs
+
+| # | Issue | Status | Resolution and evidence |
+|---|---|---|---|
+| 1 | **Task 1 vs Round 1** | ✅ | Training slides: *"Address at least two [constraints] from Task 1"*, and the "Controlled Baseline HR" slide calls the ideal setup *"the ideal-case reference against which every constrained round is compared"*, with deliverable *"technical report on the pipeline and metrics, plus ≥ 2 constraints (C1–C7) addressed and justified."* There is one Round 1 deadline. → **Task 1 is the baseline inside the Round 1 submission.** Deliver `Round1_Baseline_None` + `Round1_LowLight_C1` + `Round1_LowResolution_C4` + `Round1_LowBandwidth_C5`. |
+| 2 | **Four folders, three rounds** (`Round1_Baseline`, `Round2_HR_SpO2`, `Round3_Constrained`, `Round4_FullSystem_Clinical`) | 🟡 | The training slides repeat the same four folders, so it isn't a typo in one document. But every other slide (rounds, timeline, files per round) has only three rounds, so the folder list is a leftover from an older four-task design. → Round 1 goes in **`/Round1_Baseline/`**. Round 2 goes in `/Round2_HR_SpO2/`. Round 3 most likely uses `/Round4_FullSystem_Clinical/`, since it is the full clinical system. Confirm before Round 3, not urgent now. |
+| 3 | **Is a `.mat` needed for Round 3?** | 🟡 | The training slide "Files per round" lists for Round 3 only *"real-time code, live-stream log, all vitals + benchmark_comparison.csv"*, with no `.mat`. → **Not required for Round 3**, but including one costs nothing. Rounds 1 and 2 need it. |
+| 4 | **`process_round1.m` with a Python pipeline** | 🟡 | The slides allow MATLAB or Python, *"keep the same file names and structure."* → Ship **`process_round1.py`** plus a thin **`process_round1.m`** wrapper that calls it (`pyrunfile`/`system`). That satisfies both readings. Low risk. |
+| 5 | **Raw video inside the `.mat`** | ❌ | The slide still says `facial_video` = *"Raw RGB frames of the subject"*. A 30 s 720p 30 fps clip is about 2.5 GB uncompressed. → Fallback if not answered: save v7.3 (HDF5, compressed) frames at the **analysed** resolution, or the face crop only, and state it in the report. **Ask.** |
+| 6 | **Camera distance: 95 cm vs 40–60 cm** | ✅ | On the same training slide, Figure 1 (copied from the rule book) shows 95 cm, while the text and the "Controlled Baseline HR" slide say **40–60 cm**. The figure is an old drawing. → **40–60 cm.** |
+| 7 | **Five vs six judging criteria** | ✅ | The training slide lists **six** and says *"highest points awarded from the six criteria."* |
+| 8 | **Dataset file naming, with or without underscores** | ✅ | The training slide "Dataset file naming" uses underscores, `Subject{ID}_{SkinTone}_{Condition}_{Parameter}`, and the example `Subject014_TypeV_LowLight_HR.csv` has underscores. The Q&A version without underscores is a typo. |
+| 9 | **Two sets of condition tags** | ✅ | They are two separate naming systems, both shown side by side on one slide. **Submission `.mat` files** use `Baseline / LowLight / LowResolution / LowBandwidth`. **Data and recording files** use `Controlled / Hospital / LowLight / LowRes`. |
+| 10 | **Annexure numbering jumps 1 → 4** | ✅ | The training slide "Public Datasets You Can Use" lists all of Annexure 1: UBFC-rPPG Set 1 (8 videos; HR, **SpO₂**, PPG), UBFC-rPPG Set 2 (42 videos, 640×480; PPG, HR), rPPG-biases (88 subjects; mean HR per video). It adds *"any similar public dataset is allowed if documented."* Nothing is missing. |
+| 11 | **C1 simulation options listed twice** | ✅ | Training slide: *"im2double × gain, then imnoise 'poisson' or 'gaussian'"*, a single method. **New detail:** the slide says **"≤ 50 lux, fixed exposure"**, while the rule book says "fixed or auto-exposure". → Simulate with **fixed exposure**: no auto-brightening before the signal path. |
+| 12 | **Eligibility examples mention 2023** | ✅ | Template leftover with no effect on us. |
+| 13 | **Final venue: ICASSP or ICIP** | ✅ | Training slide timeline: **Final at ICASSP 2027, 16–21 May 2027.** |
+| 14 | **Is a Raspberry Pi required?** | 🟡 | The rule book says "recommended, optional … where a Raspberry Pi is used". The **training slide** says *"Optional common target (MathWorks Raspberry Pi Blockset). Round 3 judges real-time performance on it,"* and Round 3 says *"Build a hardware setup with good efficiency."* → Officially optional, but the newest wording assumes it. **Plan for a Raspberry Pi in Round 3.** Keep the Round 1 pipeline lightweight (classical POS/CHROM) so it ports easily. |
+| 15 | **C2 skin-tone "pre-specified tolerance"** | ✅ (N/A) | We didn't choose C2. If we add it later, we define the tolerance ourselves in the report. |
+| 16 | **Validation set vs test set** | 🟡 | Criteria 2 and 3 are separate. Intro video: organizers test on a **private set** (about 30 s videos, medical-grade reference, possibly a live feed). → We report our own validation and test results on subject-independent splits, and our code must run on unseen videos. |
+| 17 | **Round 1 "uncontrolled conditions" not defined** | ✅ | The training slide for Round 1 doesn't mention "uncontrolled" at all. It says *"Extract HR … handle more constraints … explain the techniques used for each constraint."* → The "uncontrolled" part **is the constraint conditions** (C1, C4, C5 for us). |
+| 18 | **Pilot dataset has mostly 3 skin tones** | ✅ (fact) | Confirmed by the slide (*"Majorly 3 Tones"*) and the video (3 skin tones). This only matters for C2, which we didn't choose. |
+
+## New points found while cross-checking
+
+| # | Issue | Status | Notes |
+|---|---|---|---|
+| 19 | **Per-subject file names.** The rule book uses fixed names (`target_video.mp4`, `reference_signal.csv`, `processed_output.csv`). The slide Q&A on organising the submission answers with `Subject014_TypeV_LowLight_HR.csv`. | 🟡 | Both are satisfied with **one folder per subject and condition**, named by the subject pattern, holding the fixed-name companion files. Example: `Round1_Baseline/Subject014_TypeV_LowLight/target_video.mp4`, `reference_signal.csv`, `processed_output.csv`. |
+| 20 | **One `.mat` per condition or per subject?** | 🟡 | The slide says *"Video files must match the subject IDs stored in the .mat"*, so a `.mat` holds subject IDs. Several subjects per `.mat` is allowed. → **One `.mat` per condition**, containing all subjects in a struct array keyed by subject ID. |
+| 21 | **C4 and C5 overlap.** The slide describes C4 as *"Sub-HD, compressed, low fps: degrade gracefully"*. | ✅ | Keep the split clean: **C4 = spatial resolution** (VGA/QVGA). **C5 = bitrate and frame rate** (≤ 500 kbps, ≤ 10 fps). Optionally show C4 and C5 combined as a stress case. |
+| 22 | **Data-source documentation** | ✅ | Slide: *"Pick any one route — and document it clearly."* Public datasets: respect the licence, cite, **screen-record your full process**. Own data: IRB documents in Round 1, and record lux, skin type and age band. |
+
+## Questions still worth asking the organizer
+1. **(Blocking for size)** Must `facial_video` inside the `.mat` hold every raw frame, or can it reference `target_video.mp4`, the analysed resolution, or the face crop?
+2. **(Blocking for public data)** Can we include public-dataset videos (UBFC) in the submission, or should we cite them and screen-record instead?
+3. For simulated constraints, should we submit the original raw video, the degraded video, or both, along with the simulation script?
+4. How is the private test run: do they call our main function on their videos? What input and output interface do they expect?
+5. Please confirm in writing that the Round 1 deadline is now **6 Dec 2026**.
+6. *(Later)* Which folder is Round 3's? Is per-subject BP calibration with a cuff allowed? When will the organizer dataset with BP be available? Is a length or format specified for the demo video?
 
 ## User's own unclear points
-- **What exactly is `target_video.mp4`?** Not defined in the rule book. Our reading: the video(s) we evaluated on and report results for, i.e. our held-out **test split** (subjects never used for training/validation). This is separate from the organizers' **private** test set, which they run our code on themselves.
-- **Can we redistribute public-dataset videos (e.g. UBFC) inside our submission?** Licences usually forbid it. The rules ask for citation + screen recording of the process for public data, which suggests that may replace re-uploading. Ask the organizers.
-- **For simulated constraints (C4, C5, and C1 on well-lit data), submit the raw video, the degraded video, or both?** Our plan: raw video + the deterministic degradation script; add degraded copies if size allows.
+- **What exactly is `target_video.mp4`?** Not defined. Our reading: the video(s) we evaluated on and report results for, i.e. our held-out **test split** (subjects never used for training or validation). This is separate from the organizers' **private** test set, which they run our code on themselves. The starter code also opens `VideoReader('target_video.mp4')`, so it is simply "the video being processed".
 - **"Raw" means unedited by us, not "well-lit".** A real low-light recording (organizer dataset Low Light split) is itself a raw video for C1.
 
 *(Add more here as they come up.)*

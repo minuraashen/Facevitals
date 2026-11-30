@@ -83,8 +83,8 @@ Round1_Baseline/
   Round1_LowLight_C1.mat       # one .mat per condition/constraint
   Round1_LowResolution_C4.mat
   Round1_LowBandwidth_C5.mat
-  Subject01/ target_video.mp4  reference_signal.csv  processed_output.csv
-  Subject02/ ...
+  Subject001_TypeIII_Controlled/  target_video.mp4  reference_signal.csv  processed_output.csv   # folder named by the dataset pattern (see 10 #19)
+  Subject002_TypeV_LowLight/      ...
   report.pdf  (IEEE conference format)
   slides.pptx
   demo_video.mp4

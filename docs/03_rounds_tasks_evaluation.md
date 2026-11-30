@@ -7,6 +7,8 @@ Structured across **three rounds, progressively increasing in scope** — from s
 ## Task 1 — Controlled-Environment HR Extraction (Ideal Baseline Case)
 **Objective:** establish baseline feasibility of extracting HR from RGB facial video under controlled, near-ideal conditions using **MATLAB- or Python-based rPPG pipelines**, before constraint-driven degradation.
 
+> **Note:** the training slides say Task 1 must already handle the constraints, so Task 1 is part of the Round 1 submission rather than a separate deliverable. The ideal spec below is the **reference baseline**; the same submission also reports results under our chosen constraints C1, C4 and C5. See [10 #1](10_ambiguities_open_questions.md).
+
 ### 1. Recording environment
 - Indoor, controlled lighting (unconstrained baseline case)
 - Illuminance **≥ 300 lux** (standard indoor ambient)

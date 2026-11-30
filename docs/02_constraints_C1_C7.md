@@ -29,7 +29,7 @@ Organizer Q&A: **separate code/models per constraint is fine**, but provide **on
 - Illuminance **≤ 50 lux, measured at the subject's face with a calibrated lux meter**
 - Absorption/reflectance: standard indoor skin reflectance (no special surface treatment)
 - Purpose: baseline stress-test of rPPG extraction under poor lighting
-- Camera: fixed or auto-exposure, **ISO capped at typical smartphone sensor limits**
+- Camera: fixed or auto-exposure (rule book), **ISO capped at typical smartphone sensor limits**. The newer training slide says **"≤ 50 lux, fixed exposure"**, so simulate with fixed exposure: no auto-brightening in the signal path.
 - **MATLAB simulation (any one):**
   1. *Brightness attenuation:* scale pixel intensities of a well-lit baseline video using `im2double` followed by a multiplicative gain factor to emulate the target lux.
   2. *Sensor noise injection:* `imnoise(I,'poisson')` to emulate photon shot noise (dominant at low illuminance).
