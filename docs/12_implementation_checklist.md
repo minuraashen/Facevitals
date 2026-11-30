@@ -10,6 +10,8 @@
 
 ## Round 1 — HR (deadline 6 Dec 2026 — extended from 30 Nov)
 - [ ] Baseline HR pipeline: detection → landmark ROI (forehead + both cheeks) → RGB traces → POS/CHROM (+ GREEN baseline) → band-pass 0.7–3 Hz → spectral HR
+- [ ] Literature-backed defaults ([13](13_literature_review.md)): POS primary + CHROM/GREEN comparisons; ROI = forehead + both malar (cheek) regions + glabella from MediaPipe mesh, landmarks smoothed; fixed exposure; enhancement for face detection only (never the signal path); SNR quality index (HR±6 bpm + harmonic, harmonic clipped below Nyquist at 10 fps)
+- [ ] C1/C4/C5 degradation curves, not just single points (e.g. 50/25/10/5 lux; 640×480/320×240; 500/250/150 kbps at 10 fps)
 - [ ] Handles no-face frames gracefully
 - [ ] Runs end-to-end on unseen ~30 s videos (organizers test on a **private** set): no hard-coded paths, no per-subject tuning
 - [ ] Submitted videos are raw & unmasked; constraint simulations applied in code (keep the simulation script)

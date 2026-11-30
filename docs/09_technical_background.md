@@ -1,6 +1,6 @@
 # 09 — Technical Background (rPPG, HR, SpO₂, BP)
 
-*This file is background knowledge for implementation, not taken from the competition PDFs (except where noted).*
+*This file is background knowledge for implementation, not taken from the competition PDFs (except where noted). For the verified, cited evidence behind it (parameters, benchmark numbers, constraint effects), see [13_literature_review.md](13_literature_review.md).*
 
 ## rPPG in one paragraph
 Each cardiac cycle changes blood volume in the skin's microvasculature. Haemoglobin absorbs light (strongly in green ~540 nm, less in red), so reflected skin colour fluctuates by ~0.1–1 % at the heart rate. Averaging many skin pixels per frame gives an RGB time series; separating the tiny pulsatile part from illumination changes, motion and noise yields a **blood volume pulse (BVP)** whose dominant frequency is HR.
