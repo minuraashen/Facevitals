@@ -1,8 +1,44 @@
 digraph EdgeRuntime {
  graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.28,ranksep=.38,label="FaceVitals | Raspberry Pi edge runtime",labelloc=t,fontsize=22,fontname="DejaVu Sans"];
  node [shape=box,style="rounded,filled",fillcolor="#e8f0fb",color="#52749c",fontname="DejaVu Sans",fontsize=11,margin=".17,.10"];
- edge [color="#687b90",arrowsize=.65];
- A [label="Live RGB camera / recorded video"]; B [label="Frame capture + timestamps"]; C [label="Downsampled periodic detection"]; D [label="Designated-target tracking (C3)\n+ adaptive landmarks"]; E [label="Native-frame ROI mapping"]; F [label="ROI visibility + image quality"]; G [label="Bounded raw RGB means, spatial std\n+ metadata buffer"]; H [label="Optional facial crop buffer",fillcolor="#fff4d9"]; I [label="Selected classical rPPG\nGREEN / POS / CHROM / ICA",fillcolor="#dcfce7"]; J [label="Waveform quality"]; K [label="Inference mode + quality",shape=diamond,fillcolor="#fff4d9"]; L [label="Candidate waveform selection"]; M [label="Lightweight neural rPPG",fillcolor="#fff4d9"]; N [label="Frozen optimized model\nfrom offline training",fillcolor="#fff4d9"]; O [label="Neural waveform quality"]; X [label="Invalid measurement state"]; P [label="Shared physiological feature bank"]; Q [label="HR filtering + FFT / PSD",fillcolor="#dcfce7"]; R [label="Round 1: HR",fillcolor="#dcfce7"]; S [label="Round 2: SpO2\nAC/DC + calibration",style="rounded,dashed,filled",fillcolor="#f3f4f6"]; T [label="Round 3: SBP / DBP\nMorphology + learned features",style="rounded,dashed,filled",fillcolor="#f3f4f6"]; U [label="Final confidence + validity"]; V [label="Local dashboard + results log"]; W [label="Submission export\n.mat v7.3 / CSV / MP4"];
- A->B->C->D->E->F; B->E; F->G; F->H; G->I->J->K; K->L [label=" accept classical",fontsize=9]; K->M [label=" neural / fallback",fontsize=9]; H->M; N->M; M->O->L; K->X [label=" invalid",fontsize=9]; L->P; G->P; P->Q->R->U; P->S [style=dashed]; P->T [style=dashed]; H->T [style=dashed]; S->U [style=dashed]; T->U [style=dashed]; X->U; U->V; U->W;
- {rank=same; G;H} {rank=same; R;S;T}
+ edge [color="#687b90",arrowsize=.65,fontname="DejaVu Sans",fontsize=9];
+ A [label="Live camera (online) / recorded file (offline)\n30 fps baseline · 10 fps constrained (C5)"];
+ B [label="Frame capture + timestamps\nsampling-rate check (≥ 6 fps)"];
+ C [label="Downsampled periodic detection"];
+ D [label="Designated-target tracking (C3)\n+ adaptive landmarks"];
+ RS [label="Buffer reset\n(target change / long gap)",fillcolor="#fde2e2",color="#b45454"];
+ E [label="Native-frame ROI mapping"];
+ F [label="ROI visibility + image quality"];
+ G [label="Bounded raw RGB means, spatial std\n+ metadata buffer"];
+ H [label="Optional facial crop buffer",fillcolor="#fff4d9"];
+ I [label="Classical rPPG\nGREEN / POS",fillcolor="#dcfce7"];
+ I2 [label="CHROM / ICA\n(next, after GREEN/POS evaluated)",style="rounded,dashed,filled",fillcolor="#f3f4f6"];
+ J [label="Waveform quality"];
+ K [label="Quality accepted?",shape=diamond,fillcolor="#fff4d9"];
+ NN [label="Neural rPPG + frozen model\n(after Round 2)",style="rounded,dashed,filled",fillcolor="#f3f4f6"];
+ X [label="Invalid measurement state\n(no value reported)",fillcolor="#fde2e2",color="#b45454"];
+ L [label="Candidate waveform selection"];
+ P [label="Shared physiological feature bank"];
+ Q [label="HR filtering + FFT / PSD",fillcolor="#dcfce7"];
+ R [label="Round 1: HR",fillcolor="#dcfce7"];
+ S [label="Round 2: SpO2\nAC/DC + calibration",style="rounded,dashed,filled",fillcolor="#f3f4f6"];
+ T [label="Round 3: SBP / DBP\nMorphology + learned features",style="rounded,dashed,filled",fillcolor="#f3f4f6"];
+ U [label="Final confidence + validity"];
+ V [label="Local dashboard + results log"];
+ W [label="Submission export\n.mat v7.3 / CSV / MP4"];
+
+ A->B->C->D->E->F; B->E; F->G; F->H;
+ D->RS [label=" target change",color="#b45454",fontcolor="#b45454"];
+ B->RS [label=" long gap",color="#b45454",fontcolor="#b45454"];
+ RS->G [color="#b45454"];
+ G->I->J->K; G->I2 [style=dashed]; I2->J [style=dashed];
+ K->L [label=" accept"];
+ K->X [label=" low quality",color="#b45454",fontcolor="#b45454"];
+ B->X [label=" fps < 6 / dropped frames",color="#b45454",fontcolor="#b45454"];
+ D->X [label=" no face / target lost",color="#b45454",fontcolor="#b45454"];
+ F->X [label=" ROI not visible",color="#b45454",fontcolor="#b45454"];
+ H->NN [style=dashed]; NN->L [style=dashed];
+ L->P; G->P; P->Q->R->U; P->S [style=dashed]; P->T [style=dashed]; H->T [style=dashed];
+ S->U [style=dashed]; T->U [style=dashed]; X->U; U->V; U->W;
+ {rank=same; G;H} {rank=same; I;I2} {rank=same; R;S;T}
 }

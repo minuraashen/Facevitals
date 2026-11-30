@@ -1,5 +1,5 @@
 flowchart TD
-    A[Live RGB camera or offline video] --> B[Frame capture and timestamps]
+    A[Live camera online / recorded file offline<br/>30 fps baseline, 10 fps constrained C5] --> B[Frame capture and timestamps<br/>sampling-rate check >= 6 fps]
     B --> C[Downsample for periodic face detection]
     C --> D[Designated-target tracking C3 and adaptive landmarks]
     D --> E[Map ROIs to native frame]
@@ -7,16 +7,21 @@ flowchart TD
     E --> F[ROI visibility and image quality]
     F --> G[Bounded raw RGB means, spatial std and metadata buffer]
     F --> H[Optional small facial crop buffer]
-    G --> I[Selected classical rPPG: GREEN or POS / CHROM / ICA]
+    D -->|target change| RS[Buffer reset]
+    B -->|long gap| RS
+    RS --> G
+    G --> I[Classical rPPG: GREEN / POS]
+    G -.-> I2[CHROM / ICA - next, after GREEN/POS evaluated]
+    I2 -.-> J
     I --> J[Waveform quality]
-    J --> K{Configured inference mode and quality}
-    K -->|Classical accepted| L[Candidate waveform selection]
-    K -->|Neural mode or justified fallback| M[Lightweight temporal neural rPPG]
-    H --> M
-    N[Frozen optimized model from offline training] --> M
-    M --> O[Neural waveform quality]
-    O --> L
-    K -->|No reliable input| X[Invalid measurement state]
+    J --> K{Quality accepted?}
+    K -->|accept| L[Candidate waveform selection]
+    K -->|low quality| X[Invalid measurement state - no value reported]
+    B -->|fps < 6 / dropped frames| X
+    D -->|no face / target lost| X
+    F -->|ROI not visible| X
+    H -.-> NN[Neural rPPG + frozen model - after Round 2]
+    NN -.-> L
     L --> P[Shared physiological feature bank]
     G --> P
     P --> Q[HR filtering and FFT / PSD]
@@ -33,6 +38,8 @@ flowchart TD
     classDef future fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:5 5,color:#333;
     classDef active fill:#dcfce7,stroke:#16a34a,color:#222;
     classDef optional fill:#fef3c7,stroke:#d97706,color:#222;
-    class S,T future;
+    classDef failure fill:#fde2e2,stroke:#b45454,color:#222;
+    class S,T,I2,NN future;
     class I,Q,R active;
-    class H,M,N,O,K optional;
+    class H,K optional;
+    class X,RS failure;
