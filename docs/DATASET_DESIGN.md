@@ -100,7 +100,9 @@ Use and limits:
 
 Local copy: `datasets/raw/UBFC/` (adapter `facevitals.datasets.ubfc`). Cite Bobbia et al., Pattern Recognit. Lett. 2019. Use follows the terms on the dataset site.
 
-**Partial download.** The 20.4 GB `UBFC_DATASET.zip` was truncated during download; its central directory was missing. Complete entries were recovered by CRC-32 check, and the zip and the cut-off `subject10` were deleted. **Present:** `Agreement.xlsx`, all of DATASET_1 (8 videos), DATASET_2 `subject1`. **Missing:** the other DATASET_2 subjects (about 41); download them in smaller parts.
+**Partial download.** The 20.4 GB `UBFC_DATASET.zip` was truncated during download; its central directory was missing. Complete entries were recovered by CRC-32 check, and the zip and the cut-off `subject10` were deleted. **Present:** `Agreement.xlsx`, all of DATASET_1 (8 videos), and 11 DATASET_2 subjects (1, 10–18, 20). These came from a second download, `DATASET_2.zip`, which was also cut off at about 20 GB; it was recovered the same way and deleted. Both downloads stopping at about 20 GB suggests a download limit, so download the rest of DATASET_2 (subject22 onward) a few folders at a time.
+
+**Reference dropouts.** In subjects 11, 18 and 20 the HR series falls to 1–8 bpm in continuous stretches: 20.6 %, 12.3 % and **51.1 %** of the samples (subject11 36.5–50.4 s, subject18 48.8–57.1 s, subject20 16.9–54.9 s). These clips are flagged `hr_series_out_of_band_samples`, and the manifest median uses in-band samples only. **The windowed evaluation must skip windows that overlap a dropout**, not score them.
 
 | Part | Files | Video | Reference |
 |---|---|---|---|
@@ -118,6 +120,10 @@ Findings and rules:
 - **Identity.** DATASET_1 subjects are not identified, and `after-exercise` may be one of them, so all of DATASET_1 is **one split group** (`identity_unknown`). Overlap between DATASET_1 and DATASET_2 people is unknown.
 - `hr_bpm` in the manifest is the median of the device HR stream within 42–180 bpm, as a summary only. Evaluation uses the series through `load_ubfc_reference()`. Values out of band are flagged.
 - **No `ubfc_v1` split yet:** wait until the rest of DATASET_2 has been downloaded.
+
+## Multi-person content (scan 2026-12-01)
+
+All 296 SRMC clips and 19 UBFC clips scanned at 1 frame/s with MediaPipe and YuNet (counts only, `outputs/benchmarks/multiface_scan/`). **No clip in which both detectors see two faces**; UBFC: no 2-face frame at all. SRMC: MediaPipe saw 2 faces in 23 of 8747 sampled frames across 7 clips (second-face scores 0.52–0.83, at most 4 s in a row: S_N89_Resting 10 of 21 samples), YuNet in 12 frames of one clip (S_AB3_Resting, second box 40× the face area, a false detection). AiPEX has no face videos (pre-cropped ROI patches), so it cannot contain bystanders. Checked by eye (2026-12-01): **S_AB39_Resting and S_AB3_Resting contain other people in the background** (further from the camera than the patient; MediaPipe detects them correctly, intermittently: 94 and 10 of 943/917 frames with two faces). S_N89_Resting has one face (MediaPipe duplicates). These two clips are the only real multi-person content and are used as real C3 checks (patient large and near, bystanders small and static); none of the datasets has a bystander near the camera, crossing or walking in. That case is covered only by simulated composites; a real test needs a new consented recording (approval required first).
 
 ## Management architecture
 

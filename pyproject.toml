@@ -22,6 +22,11 @@ vision = [
     "mediapipe>=0.10",
 ]
 # Submission export (.mat v7.3 is HDF5-based; v5 .mat cannot hold >2 GB of raw video).
+# Benchmarks and constraint simulation (offline only, not needed on the Pi runtime).
+bench = [
+    "matplotlib>=3.8",
+    "pillow>=10",
+]
 export = [
     "h5py>=3.10",
 ]

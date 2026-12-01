@@ -1,0 +1,27 @@
+**face detection
+
+# your webcam, all three detectors at once
+  python -m facevitals.vision.demo --detector all
+
+  # the unverified clip: only MediaPipe finds a face here
+  python -m facevitals.vision.demo --detector all --source "datasets/raw/FaceVitals/SRMC_AB 2/S_AB59_Resting.MOV"
+
+  # a clip where YuNet misses about half the frames
+  python -m facevitals.vision.demo --detector all --source "datasets/raw/FaceVitals/SRMC_AB 3/S_AB83_Resting.MOV"
+
+  # simulated low light (C1): watch Haar drop out
+  python -m facevitals.vision.demo --detector all --low-light --source datasets/raw/FaceVitals/SRMC_N/S_N50_Med_Task3.MOV
+
+  # simulated QVGA (C4) on the webcam, MediaPipe only
+  python -m facevitals.vision.demo --detector mediapipe --c4 qvga
+
+  # latency table (run this same command on the Pi later)
+  python -m facevitals.benchmarks.face_detection_latency
+
+
+**Face tracking
+
+conda activate myenv
+  python -m facevitals.vision.demo --track kalman                  # webcam
+  python -m facevitals.vision.demo --track klt --detect-every 3    # "(flow)" shows on non-detect frames
+  python -m facevitals.vision.demo --track iou --source "datasets/raw/FaceVitals/<SRMC folder>/<clip>.mp4"

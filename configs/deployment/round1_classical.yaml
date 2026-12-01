@@ -1,7 +1,7 @@
 # Round 1 classical HR pipeline: starting configuration.
 # Values are initial design choices from docs/PROJECT_PLAN.md, NOT tuned or measured.
 # Any change used in a reported result must be versioned (bump config_version).
-config_version: "r1-classical-0.1"
+config_version: "r1-classical-0.2"   # 0.2: detector + tracker settings (D18, tracker comparison)
 
 acquisition:
   expected_color_order: RGB          # OpenCV sources must convert via Frame.from_bgr
@@ -11,9 +11,17 @@ acquisition:
 
 vision:
   detector_input_max_side: 320       # detection at reduced resolution, mapped back to native
-  detect_every_n_frames: 10
-  redetect_on_track_loss: true
-  target_designation: largest_central_at_start   # C3: alternatives operator_select
+  detector: mediapipe                # D18 (provisional): mediapipe | yunet
+  detect_every_n_frames: 1           # >1 only with the klt tracker (flow boxes between detections)
+  tracker: kalman                    # kalman (A) | iou (B) | klt (C); comparison pending
+  tracker_iou_threshold: 0.3         # minimum IoU to match a detection to a track
+  tracker_min_hits: 3                # consecutive matches before a track is confirmed
+  tracker_max_missed_s: 1.0          # delete a track after this long without a detection
+  target_designation: largest_central_at_start   # C3: automatic; operator_select overrides
+  designation_window_s: 1.0          # faces must be tracked this long before the first lock
+  reacquire_window_s: 2.0            # after loss: re-lock only on a single new face in the gate
+  reacquire_gate_iou: 0.3            # gate around the last target box (or centre within 0.5 x width)
+  redesignate_after_loss: false      # never auto-pick another face after a permanent loss
   landmark_model: mediapipe_face_mesh_468        # candidate; confirm Pi CPU speed
 
 roi:

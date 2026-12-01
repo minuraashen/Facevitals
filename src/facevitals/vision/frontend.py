@@ -1,0 +1,86 @@
+"""Face frontend: detector -> tracker -> designated target, one call per frame.
+
+Outputs ``FaceTrack`` records (contract) for confirmed tracks that have a measured box on this
+frame, the target among them, and the target state. When the target exists but has no
+measured box this frame (detector missed it), ``target`` is None and the state stays LOCKED:
+downstream ROI extraction marks the frame invalid and the buffer's gap rule applies. A change
+of ``target_epoch`` means a new target lock: signal buffers must reset.
+
+``landmarks_xy`` carries the detector keypoints for now (MediaPipe: eyes, nose tip, mouth,
+ears) until a landmark model replaces them.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+
+from facevitals.contracts import FaceTrack, Frame
+from facevitals.vision.detectors import FaceDetector
+from facevitals.vision.target import TargetSelector, TargetState
+from facevitals.vision.tracking import Tracker
+
+__all__ = ["FaceFrontend", "FrontendResult"]
+
+
+@dataclass
+class FrontendResult:
+    timestamp_s: float
+    tracks: list[FaceTrack]
+    target: FaceTrack | None
+    target_id: int | None
+    target_state: TargetState
+    target_reason: str
+    target_epoch: int
+    detector_ran: bool
+    ms: dict[str, float] = field(default_factory=dict)
+
+
+class FaceFrontend:
+    def __init__(self, detector: FaceDetector, tracker: Tracker,
+                 selector: TargetSelector | None = None, detect_every_n: int = 1):
+        if detect_every_n < 1:
+            raise ValueError("detect_every_n must be >= 1")
+        self.detector, self.tracker = detector, tracker
+        self.selector = selector or TargetSelector()
+        self.detect_every_n = detect_every_n
+        self._count = 0
+
+    def reset(self) -> None:
+        self.tracker.reset()
+        self.selector.reset()
+        self._count = 0
+
+    def process(self, frame: Frame, detections=None) -> FrontendResult:
+        """``detections`` may be supplied (cached) to skip running the detector."""
+        run = self._count % self.detect_every_n == 0
+        self._count += 1
+        ms = {}
+        dets = None
+        if run:
+            t0 = time.perf_counter()
+            if detections is None:
+                detections = self.detector.detect(frame.rgb)
+            dets = [d for d in detections if d.score >= self.detector.default_threshold]
+            ms["detect"] = (time.perf_counter() - t0) * 1e3
+        t0 = time.perf_counter()
+        tracks = self.tracker.update(dets, frame.timestamp_s, frame.rgb if self.tracker.uses_frames else None)
+        target_id = self.selector.update(tracks, frame.timestamp_s, (frame.width, frame.height))
+        ms["track"] = (time.perf_counter() - t0) * 1e3
+
+        out = []
+        for tr in tracks:
+            if not (tr.confirmed and tr.observed):
+                continue
+            x, y, w, h = (float(v) for v in tr.box)
+            if w <= 0 or h <= 0:
+                continue
+            out.append(FaceTrack(
+                track_id=tr.track_id, timestamp_s=frame.timestamp_s, bbox_xywh=(x, y, w, h),
+                confidence=min(1.0, max(0.0, float(tr.score))),
+                is_designated_target=tr.track_id == target_id,
+                landmarks_xy=tr.keypoints,
+            ))
+        target = next((f for f in out if f.is_designated_target), None)
+        s = self.selector
+        return FrontendResult(frame.timestamp_s, out, target, target_id, s.state, s.reason, s.epoch, run, ms)

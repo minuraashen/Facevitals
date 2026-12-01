@@ -12,6 +12,16 @@ pip install -e ".[dev]"       # optional editable install; tests also run withou
 python -m pytest              # unit tests
 ```
 
+Vision backends and the detector comparison:
+
+```bash
+# mediapipe depends on a different OpenCV wheel (non-headless 5.x); two cv2 packages clash,
+# so install it without dependencies and add only what it needs:
+pip install --no-deps mediapipe==1.2.3 absl-py flatbuffers
+pip install matplotlib pillow                 # benchmark plots, C4 bicubic resize
+python -m facevitals.vision.models fetch      # YuNet + BlazeFace model files, SHA-256 checked
+```
+
 The code targets Python ≥3.11 so it runs on Raspberry Pi OS Bookworm.
 
 ## Start here
