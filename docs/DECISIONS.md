@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, reason, status. Revisit by adding a new entry rather than editing old ones.
 
+## 2026-12-01: ROI extraction
+
+| # | Decision | Reason | Status |
+|---|---|---|---|
+| D21 | ROI statistics are computed on the target only, at native resolution, over the pixels whose centres fall inside each landmark polygon (even-odd rule, half-open edges). Pixels with any channel ≤ 5 or ≥ 250 are excluded. Per ROI: raw 0–255 mean and population std, unclipped pixel count, visibility (polygon fraction inside the frame). An ROI is invalid (NaN) with fewer than 50 pixels, visibility below 0.5, or no landmarks that frame; nothing is carried forward. `motion_px` is the box-centre shift since the previous observation of the same target and epoch | Clipped pixels carry no pulse and bias the mean; native resolution keeps the colour detail the landmark crop discards; the exact pixel-centre rule gives exact means on synthetic tests and never lets adjacent polygons share a pixel (cv2.fillPoly also fills boundary pixels: 231 instead of 200 for a 20×10 rectangle). Cost on the Mac 0.4 ms (848×480) to 6.2 ms (4K) per frame | Accepted for the pipeline; thresholds (50 px, 0.5, 5/250) are not tuned. ROI **type** (landmark polygons vs full box vs skin mask) is still to be compared by HR error |
+
+## 2026-12-01: Landmark model, crop margin and roll alignment
+
+| # | Decision | Reason | Status |
+|---|---|---|---|
+| D20 | Landmark option A (MediaPipe Face Landmarker, 478 points) is the default, run on the designated target only, every frame, no carry-forward. C (detector keypoints + fixed face-frame template) is the fallback and the zero-cost baseline. B (dlib 68) is comparison only. The crop is the detector box expanded by left 0.35 / top 0.25 / right 0.25 / bottom 0.2 box widths/heights, rotated upright by the eye-line roll from the detector keypoints, longest side ≤ 320 px. `FaceTrack.landmark_scheme` is now required whenever `landmarks_xy` is set | Run `outputs/benchmarks/landmarks/20261201-162332` (30 SRMC train clips × 10 s, baseline/C4 VGA/C4 QVGA/C1 low light, Mac). A has the lowest ROI jitter in every condition (region mean 0.15 % of box height vs dlib 0.32, keypoints 0.31; Resting clips 0.21 vs 0.49 / 0.43) and holds under C1 (0.17), where dlib degrades (0.50). Success: dlib and keypoints 100 %; A 99.6 % (lowest clip S_AB59, strongly tilted head, 87 %; it was 11 % before roll alignment). Side check 100 % for all. Cost per frame, A 4–9 ms (≈ 3.6 ms at QVGA), dlib 1.4–7 ms, keypoints ≈ 0. Polygon agreement between options IoU 0.5–0.7, so the choice of option moves the ROI noticeably. Margin: p99 of landmark extents over the box per side in the margin scan (`20261201-151718-margin`, 1,509 frames), rounded up to 0.05. dlib's model (iBUG 300-W) is non-commercial | **Provisional**: Pi latency (`PI_TESTS.md` P8); the final test is HR MAE per ROI option later (no landmark ground truth here). Margin was scanned before roll alignment; recheck on strongly tilted faces |
+
 ## 2026-12-01: Tracker comparison
 
 | # | Decision | Reason | Status |

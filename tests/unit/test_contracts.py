@@ -71,8 +71,10 @@ def test_frame_rejects_nan_timestamp():
 
 
 def test_face_track_validates_bbox_and_landmarks():
-    track = FaceTrack(3, 1.0, (10, 20, 30, 40), 0.9, True, np.zeros((468, 2)))
-    assert track.landmarks_xy.shape == (468, 2)
+    track = FaceTrack(3, 1.0, (10, 20, 30, 40), 0.9, True, np.zeros((478, 2)), "mediapipe_478")
+    assert track.landmarks_xy.shape == (478, 2) and track.landmark_scheme == "mediapipe_478"
+    with pytest.raises(ContractError):  # landmarks without a scheme cannot be interpreted
+        FaceTrack(3, 1.0, (10, 20, 30, 40), 0.9, True, np.zeros((478, 2)))
     with pytest.raises(ContractError):
         FaceTrack(3, 1.0, (10, 20, 0, 40), 0.9, True)
     with pytest.raises(ContractError):

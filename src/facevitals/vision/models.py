@@ -13,6 +13,7 @@ the model recorded in its log.
 from __future__ import annotations
 
 import argparse
+import bz2
 import hashlib
 import os
 import sys
@@ -30,6 +31,8 @@ class ModelSpec:
     sha256: str
     license: str
     source: str
+    compression: str | None = None  # "bz2": the URL serves a compressed file
+    archive_sha256: str | None = None  # SHA-256 of the downloaded archive (sha256 is the unpacked file)
 
 
 #: SHA-256 values pinned on 2026-12-01 from the URLs below.
@@ -49,6 +52,24 @@ MODELS: dict[str, ModelSpec] = {
         sha256="b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f",
         license="Apache-2.0 (MediaPipe models)",
         source="MediaPipe Face Detector; BlazeFace, Bazarevsky et al. 2019",
+    ),
+    "face_landmarker_v1": ModelSpec(
+        filename="face_landmarker.task",
+        url="https://storage.googleapis.com/mediapipe-models/face_landmarker/"
+            "face_landmarker/float16/1/face_landmarker.task",
+        sha256="64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+        license="Apache-2.0 (MediaPipe models)",
+        source="MediaPipe Face Landmarker (478-point face mesh); Kartynnik et al. 2019",
+    ),
+    "dlib_shape_predictor_68": ModelSpec(
+        filename="shape_predictor_68_face_landmarks.dat",
+        url="http://dlib.net/files/shape_predictor_68_face_landmarks.dat.bz2",
+        sha256="fbdc2cb80eb9aa7a758672cbfdda32ba6300efe9b6e6c7a299ff7e736b11b92f",
+        archive_sha256="7d6637b8f34ddb0c1363e09a4628acb34314019ec3566fd66b80c04dda6980f5",
+        compression="bz2",
+        license="Trained on iBUG 300-W: non-commercial use only. Comparison only; "
+                "not for deployment until cleared (D20)",
+        source="dlib 68-point shape predictor; Kazemi & Sullivan 2014",
     ),
 }
 
@@ -100,8 +121,13 @@ def fetch(names: list[str] | None = None, directory: Path | None = None) -> list
             out.append(dest)
             continue
         tmp = dest.with_name(dest.name + ".part")
-        with urllib.request.urlopen(spec.url, timeout=60) as resp, tmp.open("wb") as fh:
-            fh.write(resp.read())
+        with urllib.request.urlopen(spec.url, timeout=60) as resp:
+            data = resp.read()
+        if spec.archive_sha256 is not None and hashlib.sha256(data).hexdigest() != spec.archive_sha256:
+            raise ValueError(f"download of {name!r}: archive SHA-256 mismatch")
+        if spec.compression == "bz2":
+            data = bz2.decompress(data)
+        tmp.write_bytes(data)
         digest = file_sha256(tmp)
         if digest != spec.sha256:
             tmp.unlink()

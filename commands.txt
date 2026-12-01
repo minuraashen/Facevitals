@@ -25,3 +25,14 @@ conda activate myenv
   python -m facevitals.vision.demo --track kalman                  # webcam
   python -m facevitals.vision.demo --track klt --detect-every 3    # "(flow)" shows on non-detect frames
   python -m facevitals.vision.demo --track iou --source "datasets/raw/FaceVitals/<SRMC folder>/<clip>.mp4"
+
+ **Landmarks
+
+ cd "/Users/lahirujayaweera/projects/Facevitals" && /Users/lahirujayaweera/miniforge3/envs/myenv/bin/python -m facevitals.vision.demo --landmarks mediapipe
+   cd "/Users/lahirujayaweera/projects/Facevitals" && /Users/lahirujayaweera/miniforge3/envs/myenv/bin/python -m facevitals.vision.demo --landmarks dlib
+   cd "/Users/lahirujayaweera/projects/Facevitals" && /Users/lahirujayaweera/miniforge3/envs/myenv/bin/python -m facevitals.vision.demo --landmarks keypoints
+
+ **with ROI extraction
+
+ cd "/Users/lahirujayaweera/projects/Facevitals" && /Users/lahirujayaweera/miniforge3/envs/myenv/bin/python -m facevitals.vision.demo --landmarks mediapipe
+

@@ -122,6 +122,7 @@ class FaceTrack:
     confidence: float
     is_designated_target: bool
     landmarks_xy: np.ndarray | None = None  # N x 2, original-frame pixels
+    landmark_scheme: str | None = None  # how to read landmarks_xy, e.g. mediapipe_478, dlib_68
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "timestamp_s", _finite(self.timestamp_s, "timestamp_s"))
@@ -138,6 +139,8 @@ class FaceTrack:
             if lm.ndim != 2 or lm.shape[1] != 2 or not np.all(np.isfinite(lm)):
                 raise ContractError("landmarks_xy must be a finite N x 2 array")
             object.__setattr__(self, "landmarks_xy", _readonly(lm))
+            if self.landmark_scheme is None:
+                raise ContractError("landmark_scheme is required when landmarks_xy is given")
 
 
 @dataclass(frozen=True)

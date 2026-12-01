@@ -1,7 +1,7 @@
 # Round 1 classical HR pipeline: starting configuration.
 # Values are initial design choices from docs/PROJECT_PLAN.md, NOT tuned or measured.
 # Any change used in a reported result must be versioned (bump config_version).
-config_version: "r1-classical-0.2"   # 0.2: detector + tracker settings (D18, tracker comparison)
+config_version: "r1-classical-0.3"   # 0.3: landmark model, crop margin, roll alignment (D20); 0.2: detector + tracker (D18, D19)
 
 acquisition:
   expected_color_order: RGB          # OpenCV sources must convert via Frame.from_bgr
@@ -22,12 +22,16 @@ vision:
   reacquire_window_s: 2.0            # after loss: re-lock only on a single new face in the gate
   reacquire_gate_iou: 0.3            # gate around the last target box (or centre within 0.5 x width)
   redesignate_after_loss: false      # never auto-pick another face after a permanent loss
-  landmark_model: mediapipe_face_mesh_468        # candidate; confirm Pi CPU speed
+  landmark_model: mediapipe        # mediapipe (A, 478) | keypoints (C); dlib (B) comparison only (licence)
+  landmark_crop_margin: {left: 0.35, top: 0.25, right: 0.25, bottom: 0.2}   # margin scan p99 (D20)
+  landmark_crop_max_side: 320      # crop long side given to the landmark model (px)
 
 roi:
   ids: [forehead, left_cheek, right_cheek]       # subject's anatomical left/right
-  min_valid_pixels: 50
-  min_visibility: 0.5
+  min_valid_pixels: 50             # fewer unclipped pixels -> ROI invalid (NaN)
+  min_visibility: 0.5              # fraction of the polygon inside the frame
+  dark_max: 5                      # pixels with any channel <= dark_max are excluded
+  bright_min: 250                  # pixels with any channel >= bright_min (saturated) are excluded
 
 buffer:
   observation_window_s: 20           # compare 10 / 20 / 30 s
