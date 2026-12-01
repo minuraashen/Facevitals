@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision, reason, status. Revisit by adding a new entry rather than editing old ones.
 
+## 2026-12-01: Signal buffer
+
+| # | Decision | Reason | Status |
+|---|---|---|---|
+| D22 | One bounded ring buffer for the designated target (`buffer.SignalBuffer`), preallocated to window × 60 fps, raw values stored unchanged (mean, spatial std, visibility, valid, motion). **Full reset** on target ID or epoch change, no target, no frame for > `max_gap_s`, or timestamps not increasing. **Per-ROI restart** when one ROI's hole between valid samples exceeds `max_gap_s`; older samples of that ROI are cut off, other ROIs keep their history. **Short holes** stay NaN in the buffer; the rPPG input step bridges interior holes ≤ `max_gap_s` covering ≤ `max_fill_frac` of the window by linear resampling over the valid samples (flagged as `filled_frac`); leading/trailing holes are never bridged. States: empty / warming up / ready (one full window collected) / unsupported sampling (< 6 fps or > 60 fps); dropped frames (interval > 1.5 × median) counted per window. `SignalWindow` gains optional `spatial_std_rgb`, `visibility`, `motion_px` (contract change) | Never mix identities or carry data across a long gap (AGENTS.md); bridging only short same-identity holes keeps windows usable through brief landmark failures (S_AB59: one ROI briefly lost) without inventing data; std/visibility/motion are needed by B0 (D5) and the quality step | Structure accepted. **Values provisional**: window 20 s, `max_gap_s` 0.5 s, `max_fill_frac` 0.1 are starting values only, to be chosen one at a time by HR error and coverage on train/validation (D12). Note: with a 1 s target lock + 20 s window the first value comes at about 21 s; SRMC clips are 21–32 s long (S_N36: 21.3 s, no 20 s window), so the window comparison must report coverage |
+
 ## 2026-12-01: ROI extraction
 
 | # | Decision | Reason | Status |

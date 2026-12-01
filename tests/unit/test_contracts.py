@@ -142,6 +142,18 @@ def test_window_rejects_non_increasing_timestamps(ts):
         SignalWindow(1, ROI_ORDER, ts, np.ones((2, 3, 3)), np.ones((2, 3), bool))
 
 
+def test_window_carries_std_visibility_motion():
+    obs = [make_obs(i / 30, seq=i) for i in range(5)]
+    win = SignalWindow.from_observations(obs)
+    assert win.spatial_std_rgb.shape == (5, 3, 3) and win.visibility.shape == (5, 3)
+    assert win.motion_px.shape == (5,) and not win.motion_px.flags.writeable
+    with pytest.raises(ContractError, match="visibility"):
+        SignalWindow(1, ROI_ORDER, [0.0, 0.1], np.ones((2, 3, 3)), np.ones((2, 3), bool), visibility=np.ones((3, 3)))
+    with pytest.raises(ContractError, match="visibility"):
+        SignalWindow(1, ROI_ORDER, [0.0, 0.1], np.ones((2, 3, 3)), np.ones((2, 3), bool),
+                     visibility=np.full((2, 3), 1.5))
+
+
 def test_window_reports_max_gap():
     ts = [0.0, 0.1, 0.2, 1.2]
     win = SignalWindow(1, ROI_ORDER, ts, np.ones((4, 3, 3)), np.ones((4, 3), bool))

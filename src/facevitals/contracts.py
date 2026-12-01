@@ -206,13 +206,21 @@ class RoiObservation:
 
 @dataclass(frozen=True)
 class SignalWindow:
-    """Time-ordered raw ROI RGB means for one target (T samples x K ROIs x 3 channels)."""
+    """Time-ordered raw ROI RGB means for one target (T samples x K ROIs x 3 channels).
+
+    The optional per-sample extras come from the same ``RoiObservation`` records: spatial std
+    (SpO2 baseline B0, D5), visibility and target motion (quality step). ``motion_px`` is NaN
+    where it was not measured.
+    """
 
     target_id: int
     roi_ids: tuple[RoiId, ...]
     timestamps_s: np.ndarray  # T, strictly increasing
     mean_rgb: np.ndarray  # T x K x 3, raw, NaN where invalid
     valid: np.ndarray  # T x K, bool
+    spatial_std_rgb: np.ndarray | None = None  # T x K x 3
+    visibility: np.ndarray | None = None  # T x K, [0, 1]
+    motion_px: np.ndarray | None = None  # T, NaN where unknown
 
     def __post_init__(self) -> None:
         ts = np.array(self.timestamps_s, dtype=np.float64)
@@ -228,6 +236,16 @@ class SignalWindow:
             raise ContractError(f"expected mean_rgb ({t}, {k}, 3) and valid ({t}, {k})")
         if not np.all(np.isfinite(mean[valid])):
             raise ContractError("valid samples must be finite")
+        for name, shape in (("spatial_std_rgb", (t, k, 3)), ("visibility", (t, k)), ("motion_px", (t,))):
+            extra = getattr(self, name)
+            if extra is None:
+                continue
+            extra = np.array(extra, dtype=np.float64)
+            if extra.shape != shape:
+                raise ContractError(f"{name} must have shape {shape}, got {extra.shape}")
+            object.__setattr__(self, name, _readonly(extra))
+        if self.visibility is not None and np.any((self.visibility < 0) | (self.visibility > 1)):
+            raise ContractError("visibility must be in [0, 1]")
         object.__setattr__(self, "roi_ids", tuple(RoiId(r) for r in self.roi_ids))
         object.__setattr__(self, "timestamps_s", _readonly(ts))
         object.__setattr__(self, "mean_rgb", _readonly(mean))
@@ -252,6 +270,9 @@ class SignalWindow:
             timestamps_s=np.array([o.timestamp_s for o in observations]),
             mean_rgb=np.stack([o.mean_rgb for o in observations]),
             valid=np.stack([o.valid for o in observations]),
+            spatial_std_rgb=np.stack([o.spatial_std_rgb for o in observations]),
+            visibility=np.stack([o.visibility for o in observations]),
+            motion_px=np.array([np.nan if o.motion_px is None else o.motion_px for o in observations]),
         )
 
     @property
