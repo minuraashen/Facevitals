@@ -1,0 +1,34 @@
+{
+  "note": "Frozen on the train split of SRMC_N baseline (tools/freeze_round1.py). Do not edit by hand.",
+  "backend": {
+    "win_s": 8.0,
+    "skin_floor": 0.7,
+    "regress_ridge": 0.05,
+    "prior_mu": 88.41772151898734,
+    "prior_sd": 14.54762229784237,
+    "prior_gamma": 0.0
+  },
+  "gating": {
+    "gamma_max": 1.0
+  },
+  "calibrator": {
+    "mean": [
+      0.1584627048975865
+    ],
+    "std": [
+      0.03399400903126759
+    ],
+    "w": [
+      0.6126041518367962
+    ],
+    "b": -0.012857927069401908,
+    "features": [
+      "peak_mass_raw"
+    ],
+    "tol_bpm": 10.0
+  },
+  "trained_on": {
+    "videos": 158,
+    "groups": 81
+  }
+}
