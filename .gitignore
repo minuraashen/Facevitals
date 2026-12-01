@@ -1,1 +1,12 @@
 *.pdf
+
+# Datasets: never commit videos or ground truth (size, organizer legal agreement, public licences).
+# Only the READMEs and .gitkeep placeholders are tracked.
+Dataset/**
+!Dataset/**/
+!Dataset/**/README.md
+!Dataset/**/.gitkeep
+Public_Datasets/**
+!Public_Datasets/**/
+!Public_Datasets/**/README.md
+!Public_Datasets/**/.gitkeep

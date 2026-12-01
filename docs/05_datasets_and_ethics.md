@@ -5,6 +5,16 @@
 > **Team decision (30 Nov 2026):** we will **not** record our own dataset. We use the **organizer dataset and/or public open-access datasets** (UBFC-rPPG Sets 1 & 2, rPPG-biases, and others if they help). IRB and consent paperwork is therefore not needed. We still need the organizer agreement and self-attestation form, and public-dataset licences, citations and a screen recording of the process.
 > Note: the slide says "Pick **any one** route", but the organizer Q&A says "any dataset can be used". If we combine the organizer dataset with public ones, document each source separately in the report.
 
+## Where the data lives in our repo (set up 1 Dec 2026)
+- **Organizer data** → [`../Dataset/`](../Dataset/README.md): `Controlled/`, `Hospital/`, `LowLight/`, named `Subject{ID}_{SkinTone}_{Condition}_{Parameter}.ext` (rule book §3).
+- **The organizer dataset is the primary data** for tuning and evaluation: about 5 GB, South Indian subjects, the closest match to the private test set.
+- **Public data** → [`../Public_Datasets/`](../Public_Datasets/README.md), kept small and in its original layout:
+  - UBFC-rPPG, to check our implementation against published numbers;
+  - rPPG-biases, for an Indian skin-tone signal check (optional);
+  - MCD-rPPG, a subset later and only for pretraining or Round 2–3 cross-checks.
+- PURE, MMPD and BH-rPPG were dropped.
+- Both folders are git-ignored apart from their READMEs.
+
 ## Route 1 — Organizer dataset (Sri Ramachandra)
 - Clinical recordings from **Sri Ramachandra Hospital, Tamil Nadu (Chennai), India**. Ethical clearance **IEC/23/FEB/177/08** already obtained.
 - To get it: **execute a copyright and legal agreement** with the organizers **and** submit the **Dataset Access & Self-Attestation form**, then approach the primary organizer (Dr. Vijay Jeyakumar).
