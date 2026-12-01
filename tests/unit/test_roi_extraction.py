@@ -48,7 +48,7 @@ def make_landmarks():
     points = np.zeros((N_LANDMARKS, 2), dtype=np.float64)
     points[:] = [W / 2, H / 2]
     for roi, spec in PLACEMENT.items():
-        indices = list(REGION_LANDMARKS[roi])
+        indices = list(REGION_LANDMARKS[roi].outline)
         points[indices] = _ellipse(spec["centre"], spec["radii"], len(indices))
     return points
 
@@ -188,18 +188,20 @@ def test_cheek_rings_are_mirror_pairs():
     """
     mirror = {116: 345, 117: 346, 118: 347, 119: 348, 100: 329, 126: 355,
               142: 371, 36: 266, 205: 425, 206: 426, 207: 427, 187: 411, 123: 352}
-    right = REGION_LANDMARKS[RoiId.RIGHT_CHEEK]
-    left = REGION_LANDMARKS[RoiId.LEFT_CHEEK]
+    right = REGION_LANDMARKS[RoiId.RIGHT_CHEEK].outline
+    left = REGION_LANDMARKS[RoiId.LEFT_CHEEK].outline
 
     assert len(right) == len(left)
     assert tuple(mirror[i] for i in right) == left
 
 
 def test_regions_do_not_share_landmarks():
+    patches = (RoiId.FOREHEAD, RoiId.LEFT_CHEEK, RoiId.RIGHT_CHEEK)
     seen = set()
-    for indices in REGION_LANDMARKS.values():
-        assert not (seen & set(indices)), "regions overlap"
-        seen |= set(indices)
+    for roi in patches:
+        indices = set(REGION_LANDMARKS[roi].outline)
+        assert not (seen & indices), f"{roi.value} overlaps another patch"
+        seen |= indices
 
 
 def test_geometry_masks_stay_inside_the_frame():
@@ -215,7 +217,7 @@ def test_geometry_masks_stay_inside_the_frame():
 
 def test_landmarks_partly_outside_the_frame_do_not_crash():
     points = make_landmarks()
-    points[list(REGION_LANDMARKS[RoiId.RIGHT_CHEEK])] -= [200.0, 0.0]  # push off-frame
+    points[list(REGION_LANDMARKS[RoiId.RIGHT_CHEEK].outline)] -= [200.0, 0.0]  # push off-frame
     obs = RoiExtractor().extract(make_frame(), make_track(landmarks=points))
     assert not obs.valid[obs.roi_ids.index(RoiId.RIGHT_CHEEK)]
 

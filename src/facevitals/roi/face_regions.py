@@ -52,40 +52,10 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..contracts import ROI_ORDER, ContractError, FaceTrack, Frame, RoiId, RoiObservation
+from .regions import REGION_LANDMARKS, RegionSpec
 from .skin_model import SkinModel
 
-__all__ = ["REGION_LANDMARKS", "RoiExtractor", "RoiGeometry"]
-
-
-# Closed rings of MediaPipe face-mesh indices, ordered so the polygon does not
-# self-intersect. Cheek rings are the canonical mirror pairs of one another.
-REGION_LANDMARKS: dict[RoiId, tuple[int, ...]] = {
-    # Lower medial forehead: the band between the brow line and the glabella,
-    # stopping well below the hairline.
-    #
-    # The obvious choice is the whole forehead, and it measures badly on this
-    # cohort: a vibhuti line sits across the *upper* forehead on many subjects,
-    # and being a translucent dusting it shifts chromaticity too little for any
-    # per-pixel outlier test to catch. Taking the lower band avoids it by
-    # construction. The bindi, which is opaque and saturated, is removed by the
-    # pixel gate instead. Verified on SRMC_N: the ash falls outside this ring
-    # while the gate punches out the bindi.
-    #
-    # The cost is real: about 2.4x fewer pixels than the full forehead, so
-    # roughly 1.5x less noise averaging. The cheeks remain the large regions.
-    RoiId.FOREHEAD: (
-        104, 69, 108, 151, 337, 299, 333,
-        334, 296, 336, 9, 107, 66, 105,
-    ),
-    # Subject's right malar region -> appears on the LEFT of the image.
-    RoiId.RIGHT_CHEEK: (
-        116, 117, 118, 119, 100, 126, 142, 36, 205, 206, 207, 187, 123,
-    ),
-    # Subject's left malar region -> appears on the RIGHT of the image.
-    RoiId.LEFT_CHEEK: (
-        345, 346, 347, 348, 329, 355, 371, 266, 425, 426, 427, 411, 352,
-    ),
-}
+__all__ = ["RoiExtractor", "RoiGeometry"]
 
 
 @dataclass(frozen=True)
@@ -192,12 +162,12 @@ class RoiExtractor:
         keep[np.flatnonzero(keep)] = inliers
         return keep
 
-    def _erode(self, mask: np.ndarray) -> np.ndarray:
+    def _erode(self, mask: np.ndarray, fraction: float) -> np.ndarray:
         """Pull the mask away from its own boundary (hairline, eyebrows)."""
-        if self.erode_fraction <= 0 or mask.size == 0:
+        if fraction <= 0 or mask.size == 0:
             return mask
         cv2 = _require_cv2()
-        radius = round(min(mask.shape) * self.erode_fraction)
+        radius = round(min(mask.shape) * fraction)
         if radius < 1:
             return mask
         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1,) * 2)
@@ -221,13 +191,13 @@ class RoiExtractor:
         out: dict[RoiId, RoiGeometry] = {}
 
         for roi in self.roi_ids:
-            indices = REGION_LANDMARKS[roi]
-            if landmarks.shape[0] <= max(indices):
+            spec: RegionSpec = REGION_LANDMARKS[roi]
+            if landmarks.shape[0] <= max(spec.landmarks):
                 raise ContractError(
-                    f"{roi.value} needs landmark index {max(indices)}, "
+                    f"{roi.value} needs landmark index {max(spec.landmarks)}, "
                     f"but only {landmarks.shape[0]} landmarks were supplied"
                 )
-            polygon = landmarks[list(indices)]
+            polygon = landmarks[list(spec.outline)]
 
             x0 = int(np.floor(polygon[:, 0].min()))
             y0 = int(np.floor(polygon[:, 1].min()))
@@ -246,16 +216,22 @@ class RoiExtractor:
                 continue
 
             local = np.round(polygon - [x0, y0]).astype(np.int32)
-            # Fill the convex hull rather than the raw ring. The index lists
-            # name the landmarks of a region but not their boundary order, and
-            # an out-of-order ring self-intersects: fillPoly then keeps only
-            # slivers, which on a real face landed on hair and background
-            # instead of skin. These regions are convex, so the hull is the
-            # region, and it cannot depend on how the indices are listed.
-            hull = cv2.convexHull(local)
             mask = np.zeros((y1 - y0, x1 - x0), dtype=np.uint8)
-            cv2.fillPoly(mask, [hull], 1)
-            bool_mask = self._erode(mask.astype(bool))
+            # A convex hull for the patches, whose index lists name a region's
+            # landmarks but not their boundary order: an out-of-order ring
+            # self-intersects and fillPoly then keeps only slivers, which on a
+            # real face landed on hair and background. The face oval is already
+            # ordered and is filled directly, because a convex closure would
+            # swallow the cut-outs below.
+            cv2.fillPoly(mask, [cv2.convexHull(local) if spec.use_hull else local], 1)
+
+            for excluded in spec.exclusions:
+                pts = np.round(landmarks[list(excluded)] - [x0, y0]).astype(np.int32)
+                cv2.fillPoly(mask, [cv2.convexHull(pts)], 0)
+
+            fraction = (self.erode_fraction if spec.erode_fraction is None
+                        else spec.erode_fraction)
+            bool_mask = self._erode(mask.astype(bool), fraction)
             out[roi] = RoiGeometry(
                 roi, polygon, (x0, y0, x1, y1), bool_mask, int(bool_mask.sum())
             )
