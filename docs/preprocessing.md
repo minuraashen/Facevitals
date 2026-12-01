@@ -83,6 +83,30 @@ and cardiac modulation is under 1% of the mean. The frozen model comes in
 Mahalanobis ellipsoid replaces the OC-SVM because it matched it on the same
 clip and needs only numpy, which matters for the Pi.
 
+**The model uses chromaticity only, not brightness.** Measured over six clips
+spanning bright, medium and dim:
+
+| features | coverage | lit/shadow gap | jitter | forehead rejection |
+|---|---|---|---|---|
+| chroma + brightness | 83.5% | 9.3% | 0.2471% | 7.5% |
+| chroma only | **90.0%** | **6.7%** | 0.2941% | 6.8% |
+
+Brightness rejects dark pixels, and on an unevenly lit face those are shadowed
+*skin*: on one clip it discarded a third of the face, and on another it left a
+14% gap between the lit and shadowed halves. Mark rejection was unchanged
+either way, so brightness was buying bias rather than discrimination.
+
+Membership answers "is this skin"; it is not the place to ask "is this good
+signal". Dark regions are noisier - chroma-only keeps more pixels yet measures
+19% more jitter, because the pixels it admits are poorer - but they are still
+skin, and down-weighting them belongs downstream where no data is discarded.
+
+The cost is that dark neutral hair is no longer rejected by colour: chromaticity
+divides by the pixel's own sum, so at low intensity the estimate is too noisy to
+separate hair from skin. Hair is excluded geometrically instead, by the face
+oval and the erosion inset. `use_brightness=True` restores the old behaviour
+where hair intrusion matters more than shadowed skin.
+
 **Region size is the largest lever.** Noise averages down as the square root of
 the pixel count:
 

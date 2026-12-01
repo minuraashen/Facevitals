@@ -34,8 +34,8 @@ def skin_features(pixels: np.ndarray) -> np.ndarray:
 
     Dividing by the pixel's own sum removes overall illumination, so shading
     across a forehead does not look like a different material while a bindi or
-    an ash line still does. Brightness is kept as a third, weaker coordinate so
-    that hair and deep shadow remain separable.
+    an ash line still does. Brightness is returned as a third column, but
+    ``SkinModel`` ignores it by default: see :meth:`SkinModel.fit`.
     """
     values = np.asarray(pixels, dtype=np.float64)
     if values.ndim != 2 or values.shape[1] != 3:
@@ -53,18 +53,37 @@ class SkinModel:
     inv_cov: np.ndarray
     threshold: float
     n_train: int
+    columns: tuple[int, ...] = (0, 1)
 
     MIN_TRAIN = 200
 
     @classmethod
-    def fit(cls, pixels: np.ndarray, quantile: float = 0.995) -> SkinModel:
+    def fit(
+        cls,
+        pixels: np.ndarray,
+        quantile: float = 0.995,
+        use_brightness: bool = False,
+    ) -> SkinModel:
         """Fit to pixels believed to be skin.
 
         ``quantile`` is taken from the *training* distances rather than from a
         chi-square table, so the boundary makes no assumption that the features
         are normally distributed.
+
+        ``use_brightness`` is off by default. Including brightness rejects dark
+        pixels, and on an unevenly lit face those are shadowed *skin*: measured
+        across six SRMC clips it dropped a third of one face and left a 9.3 %
+        gap between the lit and shadowed halves, against 6.7 % without it.
+        Rejection of the forehead marks was unchanged either way (7.5 % vs
+        6.8 %), so brightness was buying bias, not discrimination.
+
+        The division of labour is deliberate. Membership answers "is this
+        skin"; it is not the place to ask "is this good signal". Dark regions
+        are noisier, but they are still skin, and down-weighting them belongs
+        downstream where no data is thrown away.
         """
-        features = skin_features(pixels)
+        columns = (0, 1, 2) if use_brightness else (0, 1)
+        features = skin_features(pixels)[:, columns]
         if len(features) < cls.MIN_TRAIN:
             raise ValueError(
                 f"need at least {cls.MIN_TRAIN} training pixels, got {len(features)}"
@@ -81,11 +100,11 @@ class SkinModel:
 
         distances = np.einsum("ij,jk,ik->i", deviations, inv_cov, deviations)
         threshold = float(np.quantile(distances, quantile))
-        return cls(centre, inv_cov, threshold, len(features))
+        return cls(centre, inv_cov, threshold, len(features), columns)
 
     def distance(self, pixels: np.ndarray) -> np.ndarray:
         """Squared Mahalanobis distance of each pixel from the skin centre."""
-        deviations = skin_features(pixels) - self.centre
+        deviations = skin_features(pixels)[:, list(self.columns)] - self.centre
         return np.einsum("ij,jk,ik->i", deviations, self.inv_cov, deviations)
 
     def keep(self, pixels: np.ndarray) -> np.ndarray:

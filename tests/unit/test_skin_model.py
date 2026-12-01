@@ -64,16 +64,52 @@ def test_most_training_pixels_are_kept():
 # -- discrimination ----------------------------------------------------------
 
 
+def _patch(colour, n=400, spread=4.0):
+    return np.clip(np.array(colour) + rng.normal(0, spread, size=(n, 3)),
+                   0, 255).astype(np.uint8)
+
+
 @pytest.mark.parametrize(
     ("name", "colour"),
     [("bindi (saturated red)", (170, 25, 35)),
-     ("vibhuti (neutral ash)", (225, 225, 220)),
-     ("hair (dark neutral)", (35, 33, 32))],
+     ("vibhuti (neutral ash)", (225, 225, 220))],
 )
-def test_non_skin_colours_are_rejected(name, colour):
+def test_marks_are_rejected(name, colour):
+    """The forehead marks differ in hue, which is what the model measures."""
     model = SkinModel.fit(skin_pixels())
-    patch = np.clip(np.array(colour) + rng.normal(0, 4, size=(400, 3)), 0, 255).astype(np.uint8)
-    assert model.keep(patch).mean() < 0.1, f"{name} should be rejected"
+    assert model.keep(_patch(colour)).mean() < 0.1, f"{name} should be rejected"
+
+
+def test_dark_neutral_hair_is_not_reliably_rejected_by_chromaticity():
+    """A documented limit, not an oversight.
+
+    Chromaticity divides by the pixel's own sum, so at low intensity the
+    estimate is noisy and dark neutral hair spreads into a cloud that overlaps
+    skin. Hair is therefore excluded geometrically - the face oval and the
+    erosion inset - rather than by colour. Asserted so that a future change
+    claiming to fix it has to prove it.
+    """
+    model = SkinModel.fit(skin_pixels())
+    kept = model.keep(_patch((35, 33, 32))).mean()
+    assert kept > 0.1, (
+        "chromaticity alone now rejects dark neutral hair; if that is real, "
+        "revisit whether geometry still has to carry it"
+    )
+
+
+def test_brightness_option_does_reject_dark_hair():
+    """Available where hair intrusion matters more than shadowed skin.
+
+    Off by default: across six SRMC clips it dropped a third of one face and
+    doubled the lit/shadow gap, while leaving mark rejection unchanged.
+    """
+    model = SkinModel.fit(skin_pixels(), use_brightness=True)
+    assert model.keep(_patch((35, 33, 32))).mean() < 0.1
+    assert model.columns == (0, 1, 2)
+
+
+def test_default_model_ignores_brightness():
+    assert SkinModel.fit(skin_pixels()).columns == (0, 1)
 
 
 def test_shading_alone_is_not_rejected():
