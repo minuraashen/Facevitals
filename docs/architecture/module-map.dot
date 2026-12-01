@@ -1,0 +1,51 @@
+// Module map for Round 1 HR. Keep consistent with module-map.mmd.
+// Render: dot -Tsvg docs/architecture/module-map.dot -o docs/architecture/module-map.svg
+digraph ModuleMap {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=12, nodesep=0.45, ranksep=0.45,
+         label="FaceVitals Round 1 HR: module map (folders under src/facevitals/ unless noted)",
+         labelloc=t];
+  node  [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#334155",
+         fontname="Helvetica", fontsize=11, margin="0.18,0.08"];
+  edge  [color="#475569", fontname="Helvetica", fontsize=9];
+
+  // inputs (top-level folders)
+  DS  [label="datasets/  (top level)\nadapters + manifests\nSRMC · UBFC · AiPEX", fillcolor="#fef9c3"];
+  DG  [label="degradation/\nC4 · C5 · C7 constraint clips"];
+  ACQ [label="acquisition/   ✔ done\nvideo file + live camera → Frame", fillcolor="#dcfce7", color="#16a34a"];
+
+  // on-device pipeline
+  VIS  [label="vision/\nface detection · tracking · landmarks"];
+  ROI  [label="roi/\nforehead + cheek patches → RGB means"];
+  BUF  [label="buffer/\nbounded window · reset on gap / target change"];
+  RPPG [label="rppg/classical/\nGREEN · POS · CHROM"];
+  NN   [label="rppg/neural/\nafter Round 2", style="rounded,dashed,filled", fillcolor="#f3f4f6", color="#9ca3af", fontcolor="#6b7280"];
+  SIG  [label="signal/\ndetrend · band-pass · spectrum"];
+  QUA  [label="quality/\nimage quality · SNR · ROI agreement"];
+  VIT  [label="vitals/\nHR estimate + validity state"];
+  RUN  [label="runtime/\nscheduler · offline / live modes · logging"];
+  IO   [label="io/\nsubmission export .mat / CSV / MP4"];
+
+  // off-device (top-level folders)
+  EVAL [label="evaluation/  (top level)\nMAE · RMSE · r · Bland–Altman", fillcolor="#fef9c3"];
+  BEN  [label="benchmarks/  (top level)\nPi latency · CPU · RAM", fillcolor="#fef9c3"];
+
+  CON  [label="contracts.py   ✔ done\nshared data types used by every module\n(change only by team agreement)",
+        shape=box, style="filled,bold", fillcolor="#e0e7ff", color="#4f46e5"];
+
+  DS -> ACQ;
+  DS -> DG -> ACQ;
+  ACQ -> VIS -> ROI -> BUF -> RPPG -> SIG -> VIT;
+  BUF -> NN [style=dashed, color="#9ca3af"];
+  NN -> SIG [style=dashed, color="#9ca3af"];
+  ROI -> QUA [label=" image quality"];
+  SIG -> QUA [label=" waveform quality"];
+  QUA -> VIT [label=" accept / reject"];
+  VIT -> RUN -> IO;
+  RUN -> EVAL;
+  DS -> EVAL [label=" reference HR", style=dashed];
+  RUN -> BEN;
+
+  {rank=same; RPPG; NN;}
+  {rank=same; EVAL; IO; BEN;}
+  CON -> ACQ [style=invis];
+}

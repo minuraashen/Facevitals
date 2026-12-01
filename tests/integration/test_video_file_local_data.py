@@ -16,11 +16,12 @@ from facevitals.acquisition import VideoFileSource
 
 DATA = Path(__file__).resolve().parents[2] / "datasets/raw/FaceVitals"
 # Small, varied sample: HEVC MOV with negative first PTS, 20 fps MP4, odd-size MP4, rotated clip.
+# Located by file name, since releases move clips between SRMC_* folders.
 CLIPS = [
-    "SRMC_N/S_N47_Med_Task1.MOV",
-    "SRMC_N/S_N22_Resting.mp4",
-    "SRMC_N 2/S_N76_Dim_Task2.mp4",
-    "SRMC_N/S_N96_Resting.mp4",
+    "S_N47_Med_Task1.MOV",
+    "S_N22_Resting.mp4",
+    "S_N76_Dim_Task2.mp4",
+    "S_N96_Resting.mp4",
 ]
 TOLERANCE_S = 0.002
 
@@ -42,9 +43,10 @@ def ffprobe_timestamps(path: Path) -> np.ndarray:
 
 @pytest.mark.parametrize("clip", CLIPS)
 def test_timestamps_match_ffprobe(clip):
-    path = DATA / clip
-    if not path.is_file():
+    found = sorted(DATA.glob(f"SRMC_*/{clip}"))
+    if not found:
         pytest.skip(f"{clip} not present")
+    path = found[0]
     with VideoFileSource(path) as src:
         ts = np.array([f.timestamp_s for f in src])
         stats = src.stats

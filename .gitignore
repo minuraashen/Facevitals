@@ -26,6 +26,9 @@ datasets/processed/*
 !datasets/processed/.gitkeep
 outputs/*
 !outputs/.gitkeep
+# Manifests hold clinical reference values per subject: local only. Split files (IDs only) are shared.
+datasets/manifests/*
+!datasets/manifests/.gitkeep
 *.mp4
 *.avi
 *.mov

@@ -6,12 +6,24 @@ Run all tests with `conda activate myenv && python -m pytest`.
 
 **Comparison protocol (applies to every "compare" row).** Shortlist candidates from papers or published benchmarks, then decide on our own measurements. Compare one step at a time with everything else frozen; keep the winner and move to the next step (no full grid). Use the same development clips for every candidate. Report accuracy (HR MAE), coverage (% of windows with a valid output) and latency of that step (ms/frame or ms/update) measured on the Pi. Record each choice in `DECISIONS.md` and bump `config_version`. Selection uses development/validation data only; the test set is run once, after freezing.
 
+## Work packages (team split)
+
+Module order and dependencies: `docs/architecture/module-map.svg`. Packages 1–3 can run in parallel because they exchange data only through `contracts.py`; change `contracts.py` only by team agreement.
+
+| Package | Modules | Depends on | Can start |
+|---|---|---|---|
+| 1. Face frontend | `vision/`, `roi/` | `acquisition` (done) | Now, starting with the detector comparison |
+| 2. Signal core | `rppg/classical/`, `signal/` | Nothing (synthetic tests) | Now |
+| 3. Decision | `buffer/`, `quality/`, `vitals/` | Contracts; joins 1 and 2 | Now, with synthetic inputs |
+| 4. Data and evaluation | `datasets/` adapters, `degradation/`, `evaluation/` | Datasets; ground truth for full results | Degradation and metric code now |
+| 5. System and delivery | `runtime/`, `io/`, `benchmarks/` | All other packages | Later; Pi setup once hardware is confirmed |
+
 ## 0. Decisions and access (team / organizer)
 
 - [ ] Confirm constraint set (proposed C4 + C5 + C7; D6 in `DECISIONS.md`).
 - [x] Request the organizer dataset (signed agreement) and inventory its actual files and fields (videos inventoried 2026-11-30, see `DATASET_DESIGN.md`).
 - [ ] Obtain from the organizer: reference HR/SpO₂ files, meaning of Task1/2/3, lux for Bright/Med/Dim, data-collection protocol, missing Annexure 1 rows 2–3, MATLAB starter app.
-- [ ] Download UBFC-rPPG (datasets 1 and 2) and AiPEX rPPG biases into `datasets/raw/`; record licence, citation and terms.
+- [ ] Download UBFC-rPPG (datasets 1 and 2) and AiPEX rPPG biases into `datasets/raw/`; record licence, citation and terms. **AiPEX done; UBFC partial (DATASET_1 + DATASET_2 subject1); re-download the rest of DATASET_2 in parts.**
 - [ ] Inventory both public datasets like the organizer set (files, subjects, resolution, fps, label format) and add to `DATASET_DESIGN.md`.
 - [ ] Ask the organizer: `.mat` v7.3 or video by reference? `process_round1.m` vs `.py` (official list says "MATLAB/Python script")? Exact Round 1 submission folder mapping?
 - [ ] Confirm Pi model and camera.
@@ -47,6 +59,10 @@ Run all tests with `conda activate myenv && python -m pytest`.
 | Fit quality thresholds (SNR, ROI agreement) on development data only; choose operating point on the accuracy–coverage curve; freeze in config | Curve plotted on validation data; thresholds in config are not `null` before test |
 | Compare ROI combination: best-SNR ROI vs SNR-weighted average vs median | HR MAE, coverage, C7 behaviour |
 | Compare HR output smoothing: none vs median vs Kalman | HR MAE vs added latency (s) |
+
+**Status (2026-12-01):** GREEN, POS and CHROM are implemented in `rppg/classical/`, with band-pass, periodogram peak and linear resampling in `signal/`. Synthetic tests pass: 45–174 bpm recovered within ±0.2 bpm at 30 and 10 fps, jittered timestamps handled, POS/CHROM cancel an in-band common intensity change that fools GREEN, constant input gives zeros flagged `quality=0`.
+
+**Synthetic observation to check on real data:** with strong independent sensor noise per channel, GREEN stays accurate while POS and CHROM degrade, especially at 10 fps. Example: noise σ = 0.3, pulse amplitude 0.385 in G, max error 0.6 / 1.1 / 47 bpm for GREEN / POS / CHROM at 10 fps. Changing the window from 1.6 to 3.2 s does not change this. POS/CHROM trade noise for robustness to intensity and motion changes, so GREEN must stay in the C1 (low light) and C5 (10 fps) comparisons.
 | HR estimator: Welch/periodogram peak in 0.7–3 Hz → `VitalResult` | Harmonic, flat and noise-only inputs → correct value or invalid state |
 | Validity logic: warm-up, insufficient samples, fps < 6, dropped frames, stale | Each state reachable in a unit test; invalid results never carry values |
 | Causal/streaming update every 1 s after warm-up; offline mode uses the same code | Offline and simulated-live runs on one clip give identical outputs |
@@ -56,9 +72,9 @@ Run all tests with `conda activate myenv && python -m pytest`.
 | Task | Acceptance check |
 |---|---|
 | Paired metrics: MAE, RMSE, Pearson r, Bland–Altman (bias, LoA, sample SD N−1), subject-level summary | Hand-computed fixture matches; coverage/failure rate reported |
-| Dataset adapters (organizer SRMC, UBFC-rPPG, AiPEX) → one canonical manifest | Every clip has source, subject, resolution, measured fps and label type; unknown fields left empty, not guessed |
+| Dataset adapters (organizer SRMC, UBFC-rPPG, AiPEX) → one canonical manifest. **SRMC, AiPEX and UBFC done (2026-12-01; UBFC partial data)** | Every clip has source, subject, resolution, measured fps and label type; unknown fields left empty, not guessed |
 | Reference alignment for UBFC (PPG/HR + timestamps) via a dataset adapter | Alignment provenance logged; no index-only alignment |
-| Subject-disjoint splits per dataset, frozen and versioned before any tuning | No subject appears in two splits; organizer test subjects never used for tuning |
+| Subject-disjoint splits per dataset, frozen and versioned before any tuning. **`srmc_v1`, `aipex_v1` created (2026-12-01)** | No subject appears in two splits; organizer test subjects never used for tuning |
 | Multi-dataset evaluation: per-dataset metrics first, then pooled; label-level matched (per-video mean HR for all, per-window HR where a waveform/HR series exists) | Tables report n subjects/clips per dataset; pooled result never shown alone |
 | Leave-one-dataset-out: tune settings/thresholds on two datasets, test on the third, for each choice of held-out dataset | Gap between in-dataset and held-out results reported per method |
 | Degradation generator: C4 bicubic VGA/QVGA, C5 frame-skip 10 fps + ≤500 kbps re-encode, C7 landmark-aligned lower-face occlusion (≥40 %) | Output resolution/fps/bitrate verified; clips tagged `simulated` with parent ID |

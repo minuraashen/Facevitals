@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision, reason, status. Revisit by adding a new entry rather than editing old ones.
 
+## 2026-12-01: Dataset adapters and splits
+
+| # | Decision | Reason | Status |
+|---|---|---|---|
+| D13 | Adapter code in `src/facevitals/datasets/`. Per-clip SRMC rules in `configs/datasets/srmc_rules.yaml`. Generated manifests stay local; split files are committed | Importable and tested like the rest of the package. Rules change by editing config when the organizer answers. Manifests contain clinical values per subject (AGENTS.md: none in Git) | Accepted |
+| D14 | Adapters drop names, health issues, Drive links and ward on load. Names are used only transiently to flag inconsistent rows | Privacy: those fields are not needed for HR | Accepted |
+| D15 | Misleading clips are excluded with a reason instead of being deleted or repaired. Suspected same-person IDs share one split group | Use only trustworthy clips while keeping every decision visible and reversible; conservative grouping prevents identity leakage | Accepted |
+| D16 | Splits: 70/15/15 per dataset, unit = group, stratified (SRMC: part, skin tone, lighting tasks; AiPEX: country), seed 2027. Every group is assigned; files are frozen and versioned | Subject-disjoint, reproducible splits fixed before any tuning | Accepted |
+| D17 | UBFC: all DATASET_1 clips form one split group; the consent table controls use (no sharing consent → exclude) and image display (`no_image_consent`/`consent_unknown` → never shown). Manifest gains a generic `reference_path` column for per-sample references | DATASET_1 identities are unknown; consent must be honoured; references stay evaluation-only | Accepted |
+
 ## 2026-11-30: Round 1 method scope and comparison protocol
 
 | # | Decision | Reason | Status |

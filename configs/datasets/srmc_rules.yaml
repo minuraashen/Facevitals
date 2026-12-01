@@ -1,0 +1,35 @@
+# Organizer SRMC dataset: per-clip rules that cannot be detected automatically.
+# Source: docs/DATASET_DESIGN.md, "Known issues and mitigation rules" (release 2026-12-01).
+# Edit this file (and bump rules_version) when the organizer answers; do not hard-code rules.
+#
+# Detected automatically by the adapter (not listed here):
+#   no_gt (video without a GT row), GT rows without a video (reported),
+#   HR outside the official band, suspected high-speed (slow-motion) files,
+#   skin tone differing within a subject (majority used + flag),
+#   name differing within a subject (flag only; names are never output),
+#   short clips and clips below the Task 1 baseline (flags, from timing data).
+rules_version: "srmc-rules-1"
+
+hr_band_bpm: [42, 180]       # official HR band; readings outside are excluded from in-band metrics
+min_duration_s: 20           # shorter clips get the short_clip flag (20 s observation window)
+
+exclude:
+  - reason: duplicated_gt_across_lighting   # identical PR/SpO2/BP for Dim and Med; likely copied
+    clips: [S_N53_Dim_Task1, S_N53_Dim_Task2, S_N53_Dim_Task3,
+            S_N53_Med_Task1, S_N53_Med_Task2, S_N53_Med_Task3]
+
+# Subject IDs that may be the same person: each list becomes one split group (conservative).
+same_person_groups:
+  - [S_AB11, S_AB18]     # near-identical age, height, weight, skin tone
+  - [S_N33, S_AB12]      # identical height/weight, conflicting age/skin tone
+  - [S_N74, S_N92]       # same age and skin tone, different height/weight
+
+flags:
+  - flag: duplicate_drive_link
+    clips: [S_N46_Bright_Task2, S_N46_Dim_Task2]
+  - flag: implausible_bp
+    clips: [S_N53_Dim_Task2, S_N53_Med_Task2]
+  - flag: implausible_temperature
+    clips: [S_N102_Resting]
+  - flag: implausible_height
+    clips: [S_N103_Resting]

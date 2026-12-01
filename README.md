@@ -42,7 +42,8 @@ The code targets Python ≥3.11 so it runs on Raspberry Pi OS Bookworm.
 | `baselines/organizer_spo2/` | Organizer starter code (SpO₂ baseline B0), kept unchanged for comparison |
 | `src/facevitals/quality/` | Image and physiological signal quality |
 | `src/facevitals/runtime/` | Scheduler, inference modes, output and logging |
-| `datasets/` | Adapters, manifests, split definitions; local raw/processed data |
+| `src/facevitals/datasets/` | Dataset adapters (SRMC, AiPEX), manifest builder, frozen splits |
+| `datasets/` | Generated manifests (local only), committed split files, local raw/processed data |
 | `configs/` | Training and deployment settings |
 | `training/` | Offline GPU training and export |
 | `evaluation/` | Metrics, subgroup and cross-dataset evaluation |

@@ -1,0 +1,42 @@
+%% Module map for Round 1 HR. Keep consistent with module-map.dot (rendered to module-map.svg).
+flowchart TD
+    %% ---------- inputs ----------
+    DS["datasets/ (top level) adapters + manifests<br/>(SRMC, UBFC, AiPEX)"]
+    DG["degradation/<br/>C4 · C5 · C7 constraint clips"]
+    ACQ["acquisition/ ✔ done<br/>video file + live camera → Frame"]
+
+    %% ---------- on-device pipeline ----------
+    VIS["vision/<br/>face detection · tracking · landmarks"]
+    ROI["roi/<br/>forehead + cheek patches → RGB means"]
+    BUF["buffer/<br/>bounded window · reset on gap/target change"]
+    RPPG["rppg/classical/<br/>GREEN · POS · CHROM"]
+    NN["rppg/neural/<br/>after Round 2"]
+    SIG["signal/<br/>detrend · band-pass · spectrum"]
+    QUA["quality/<br/>image quality · SNR · ROI agreement"]
+    VIT["vitals/<br/>HR estimate + validity state"]
+    RUN["runtime/<br/>scheduler · offline/live modes · logging"]
+    IO["io/<br/>submission export .mat / CSV / MP4"]
+
+    %% ---------- off-device ----------
+    EVAL["evaluation/ (top level)<br/>MAE · RMSE · r · Bland–Altman"]
+    BEN["benchmarks/ (top level)<br/>Pi latency · CPU · RAM"]
+    CON[["contracts.py ✔ done<br/>shared data types used by every module<br/>(change only by team agreement)"]]
+
+    DS --> ACQ
+    DS --> DG --> ACQ
+    ACQ --> VIS --> ROI --> BUF --> RPPG --> SIG --> VIT
+    BUF -.-> NN -.-> SIG
+    ROI -- image quality --> QUA
+    SIG -- waveform quality --> QUA
+    QUA -- accept / reject --> VIT
+    VIT --> RUN --> IO
+    RUN --> EVAL
+    DS -- reference HR --> EVAL
+    RUN --> BEN
+
+    classDef done fill:#dcfce7,stroke:#16a34a
+    classDef later fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:5 5
+    classDef shared fill:#e0e7ff,stroke:#4f46e5
+    class ACQ done
+    class NN later
+    class CON shared

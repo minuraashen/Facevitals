@@ -4,6 +4,7 @@
 - `edge-runtime.svg`: corresponding static overview.
 - `dataset-development.mmd`: Mermaid source for offline development and independent evaluation.
 - `dataset-development.svg`: corresponding static overview.
+- `module-map.mmd` / `.dot` / `.svg`: Round 1 code modules (folders) in data-flow order, used to divide implementation work; work packages are in `docs/ROUND1_WORKPLAN.md`.
 
 Paste `.mmd` content into https://mermaid.live/ or a Mermaid-enabled Markdown renderer to edit. SVGs are separately rendered Graphviz equivalents of the same flows; their layout differs from Mermaid. `.dot` files are provided as the exact SVG source. Dashed paths indicate future modules. The neural branch is optional; independent classical-only and neural-only modes must be available for benchmarking. Ground truth never enters live inference. See project plan for interface contracts and detailed decisions.
 

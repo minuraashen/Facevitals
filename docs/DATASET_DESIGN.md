@@ -2,13 +2,13 @@
 
 ## Sources and access
 
-The competition document states that the organizer dataset is available through a copyright/legal agreement; contact the primary organizer. Its pilot ethics reference is Sri Ramachandra IEC/23/FEB/177/08. The released video files were inventoried on 2026-11-30 (see *Organizer dataset inventory* below); reference labels have not been received yet. Own recordings require appropriate IRB approval and informed consent before acquisition; document authorization and retention rules. The official Annexure 1 lists UBFC-rPPG and AiPEX rPPG biases. Public availability does not imply unrestricted redistribution.
+The competition document states that the organizer dataset is available through a copyright/legal agreement; contact the primary organizer. Its pilot ethics reference is Sri Ramachandra IEC/23/FEB/177/08. The 2026-12-01 release (Normal + Abnormal videos with ground-truth sheets) is inventoried below, with known issues and mitigation rules. Own recordings require appropriate IRB approval and informed consent before acquisition; document authorization and retention rules. The official Annexure 1 lists UBFC-rPPG and AiPEX rPPG biases. Public availability does not imply unrestricted redistribution.
 
 | Dataset candidate | Intended role | Labels / caution | Access starting point |
 |---|---|---|---|
-| Organizer dataset (SRMC_N) | Target domain, constraint evaluation, real low-light (C1) | Videos received, **no reference labels yet**; inspect HR, PPG/ECG, SpO₂, BP and metadata once released; preserve designated test sets | Primary organizer, signed agreement; local copy `datasets/raw/FaceVitals/` |
+| Organizer dataset (SRMC_N + SRMC_AB) | Target domain, constraint evaluation, real low-light (C1) | 296 videos; one PR/SpO₂/BP reading per clip (no time series); known issues and exclusion rules below; preserve designated test sets | Primary organizer, signed agreement; local copy `datasets/raw/FaceVitals/` |
 | UBFC-rPPG | Initial HR waveform baseline | Annexure lists dataset 1 (8 videos, time/HR/SpO₂/PPG in XMP) and dataset 2 (42 videos, PPG/HR/time); verify each file and label quality | https://sites.google.com/view/ybenezeth/ubfcrppg |
-| AiPEX rPPG biases | Skin-tone robustness | Annexure describes 88 videos from India and Sierra Leone, ROI regions (forehead 60×30, cheeks 25×25 px, cheeks named from the viewer's side) and mean HR CSV labels only, so HR evaluation but no waveform supervision; inspect identity grouping | https://github.com/AiPEX-Lab/rppg_biases |
+| AiPEX rPPG biases | Skin-tone robustness (rPPG/HR stages only) | 88 subjects, ROI crop videos only (no full face); one mean HR per video; inventoried below | https://github.com/AiPEX-Lab/rppg_biases; local copy `datasets/raw/rppg_biases/` |
 | PURE | Motion experiments | Candidate HR/PPG; inspect original metadata and terms | https://www.tu-ilmenau.de/ (search PURE pulse rate detection dataset) |
 | MMPD | Mobile environment and demographic diversity | Candidate HR/PPG and condition metadata; verify fields and access | https://github.com/THU-CS-PI/MMPD_rPPG_dataset |
 | COHFACE | Illumination robustness | Candidate HR/PPG; check usage terms and synchronization | https://www.idiap.ch/ (search COHFACE) |
@@ -18,43 +18,106 @@ The competition document states that the organizer dataset is available through 
 
 This is a shortlist from our prior discussion and the supplied competition document, not a new verified public-dataset audit. Before downloading, inspect original papers/official access terms and inventory subject counts, age, skin-tone scheme, frame rate, resolution, camera, lighting spectrum/lux, motions, reference units and sampling rate. Mark unreported metadata unknown. No assumption that any dataset covers all three rounds.
 
-## Organizer dataset inventory (2026-11-30)
+## Organizer dataset (SRMC), release of 2026-12-01
 
-Local, Git-ignored copy at `datasets/raw/FaceVitals/` (folders `SRMC_N`, `SRMC_N 2`, `SRMC_N 3`; the three `.zip` files contain the same 197 videos). Counts below come from file names and container headers only; no frames were analysed.
+Local, Git-ignored copy at `datasets/raw/FaceVitals/`. It has two parts, Normal (`SRMC_N`, `SRMC_N 2`, `SRMC_N 3`) and Abnormal (`SRMC_AB`, `SRMC_AB 2`, `SRMC_AB 3`), plus the matching `.zip` files (same contents) and two ground-truth sheets. `old/` holds the superseded 2026-11-30 zips; do not use it. The Normal videos are identical, frame for frame, to the earlier release.
+
+**Privacy.** The ground-truth sheets contain participant names and health issues. Adapters must drop the `NAME` and `HEALTH ISSUES` columns when loading. Never write those columns to manifests, logs or Git. Docs refer to subject IDs only.
+
+### Videos (timing inventory 2026-12-01, `python -m facevitals.acquisition.inventory`)
+
+| Item | Normal (`S_N*`) | Abnormal (`S_AB*`) |
+|---|---|---|
+| Clips / subjects | 197 / 103 | 99 / 99 |
+| Total duration | 92 min | 51 min |
+| Conditions | `Resting` 78; `Task1` (no light tag) 5; `{Bright,Med,Dim}_Task{1,2,3}` 114 | `Resting` 98 (one named `S_AB52_Vitiligo _Resting`, with a space; subject has vitiligo); `Task1` 1 |
+| Per-clip duration | 5–41 s (median 31 s); 20 clips under 20 s | 30–35 s |
+| Resolution | Mostly 1920×1080 and 848×480; a few portrait/odd sizes | 1920×1080, 1920×1440, 4K portrait 2160×3840 (14), portrait 1080×1920 (12), 848×480 (12) |
+| Measured frame rate | ~30 fps 152; 15–25 fps 41; 60 fps 2; 240 fps 1 | ~30 fps 88; 15–25 fps 11 |
+| Meets Task 1 baseline (≥1280×720 and ≥29.9 fps) | 128 | 86 |
+| Read errors / broken timestamps | 0 | 0 |
+| Gaps (dropped frame) | 1 clip (S_N75_Resting) | 1 clip (S_AB19_Resting) |
+| Rotation metadata | 2 clips at 180° | 26 clips at 90° (portrait); the reader rotates them upright |
+
+### Ground truth (`PatientDetails_Normal.xlsx - Normal.csv`, `... - Abnormal.csv`)
+
+- There is one reading per clip: `PR` (pulse rate, the HR reference), `SpO2`, `BP-SYS`, `BP-DIA`, temperature. Static fields are gender, age, skin tone (Dark / Medium Fair / Fair), height, weight, protocol and ward.
+- **There is no time series.** HR evaluation is therefore per-video (mean HR over the clip). A synchronized `reference_signal.csv` for the official export cannot be built from these sheets.
+- PR ranges from 40 to 142 bpm. Mean PR rises with task: Resting 84, Task1 88, Task2 91, Task3 100. `PROTOCOL` says "Walking" for the untagged Task1 clips (S_N1, 4, 5, 6, 12; S_AB27, S_AB37). For all other clips it repeats the task name, so the meaning of Task1/2/3 is still unconfirmed.
+- The Abnormal sheet has no header on the gender column, calls the temperature column `TEM(F)`, and has five unnamed extra columns. A few rows hold numbers or text in those columns, and their meaning is unknown.
+- The data includes children (S_N62, S_N103, S_AB22) and ward patients (ICU, HDU, general wards).
+
+### Known issues and mitigation rules (until the organizer answers)
+
+| # | Issue | Clips / IDs | Rule |
+|---|---|---|---|
+| 1 | Videos without a GT row | S_N43_Dim_Task1–3 | Exclude from evaluation |
+| 2 | GT rows without a video | S_AB27_Task1, S_AB37_Resting | Drop the rows |
+| 3 | Identical PR/SpO₂/BP for Dim and Med (probably copied) | S_N53 Dim & Med, Task1–3 | Exclude S_N53 Dim/Med from evaluation |
+| 4 | Suspected slow-motion recording (240 fps) | S_N54_Med_Task1 | Exclude until confirmed |
+| 5 | PR below the official HR band (42 bpm) | S_AB51_Resting (PR 40) | Exclude from in-band metrics; report separately |
+| 6 | Possibly the same person under two IDs | S_AB11 & S_AB18 (very likely); S_N33 & S_AB12; S_N74 & S_N92 | Put each pair in the same split (conservative) |
+| 7 | A different name on one row of a subject | S_N50_Dim_Task3 | Keep with S_N50; flag |
+| 8 | Skin tone differs within a subject | S_N60 (Task3), S_N61 (Task1) | Use the subject's majority value (Medium Fair); flag |
+| 9 | Same Drive link on two rows | S_N46_Bright_Task2, S_N46_Dim_Task2 | No effect (local files are distinct) |
+| 10 | Implausible non-HR values | S_N53 Task2 BP 156/134; S_N102 temp 91 °F; S_N103 height 85 cm at age 9 | Keep for HR; flag for SpO₂/BP rounds |
+| 11 | Clips shorter than 20 s | 20 Normal clips (list in the timing CSV) | Usable only with shorter windows; flag in the window comparison |
+| 12 | Below the Task 1 baseline (resolution or fps) | 69 Normal, 13 Abnormal | Not used as baseline; usable for constraint studies |
+
+Other notes: nine rows have a pulse pressure under 25 mmHg (possibly real). Ward labels are spelled inconsistently. Ten names appear under more than one ID; apart from the pairs in rule 6, ages differ widely, so these look like common names.
+
+Open questions sent to the organizer: issues 1–3, 6–8 and 10; the meaning of Task1/2/3; the lux values for Bright/Med/Dim; the unnamed Abnormal columns; whether a PR time series exists; and the data-collection protocol (IEC/23/FEB/177/08).
+
+## AiPEX rPPG biases (inventory 2026-12-01)
+
+Local, Git-ignored clone at `datasets/raw/rppg_biases/` (it is the GitHub repository, including its own `.git`). The repository is MIT-licensed, and its README says participants consented to public sharing of de-identified data. Cite Dasari et al., *npj Digital Medicine* 4, 2021 (doi:10.1038/s41746-021-00462-z).
 
 | Item | Observed |
 |---|---|
-| Files | 197 videos (123 MOV, 74 MP4); no label, CSV or metadata files |
-| Subjects | 103 pseudonymous IDs, `S_N1`–`S_N103` |
-| Naming | `S_N{id}_{condition}.{ext}`, condition = `Resting`, `Task1`, or `{Bright,Med,Dim}_Task{1,2,3}` |
-| Duration | 5.0–41.0 s per clip, median 30.7 s, about 92 min total |
-| Resolution | Mostly 1920×1080 (MOV) and 848×480 (MP4); also 1280×720, 1920×1440, portrait 480×848 and 1088×(1104–1312) |
-| Frame rate (container average) | Mostly ~30 fps; 38 MP4 clips at ~20 fps; single clips at 24, ~21.6, ~24.6, 60 and ~240 fps. Non-integer averages (29.94–30.16) suggest variable frame rate, so per-frame timestamps must come from the container |
+| Content | 88 subjects (India 44, Sierra Leone 44). Each has **three ROI crop videos**: forehead, left cheek, right cheek. Cheeks are named from the viewer's side, so the adapter must swap them to the subject's side (`RoiId`). |
+| Video | 264 AVI files (MPEG-4 Part 2), 200×200 pixels (crops of 60×30 and 25×25 px, upscaled), constant 15 fps |
+| Duration | 27 s – 11.7 min (median 7.7 min); the three ROIs of a video always have equal frame counts |
+| Ground truth | `Ground_Truth/{India,Sierra_Leone}_GT.csv`: **one mean HR per video** (Masimo pulse oximeter). Narrow range: India 66–86 bpm, Sierra Leone 69–93 bpm. All rows match a video. |
+| Demographics | Country only (from the folder). No per-video gender, age or skin-tone labels. `Results_Final_Main.csv` holds the paper's results grouped by sex, not linked to video IDs. |
+| Read errors / gaps | 0 / 0 |
+| Crop content (rough YCrCb check, 5 frames per clip; organizer thresholds Cr 133–180, Cb 77–135) | 232 of 264 crops look like skin; 14 too dark (e.g. hair); 15 mixed; 3 not skin (e.g. cloth). All 88 videos have at least one skin-like ROI. Per-clip results: `outputs/manifests/aipex_rppg_biases_skin_check.csv` |
+| Signal quality | Frame-to-frame changes are 5–15 levels in green, about 10× a typical pulse amplitude (compression and crop jitter) |
 
-Clips per condition: `Resting` 78; `Task1` (no lighting tag) 5; `Bright_Task1/2/3` 7 each; `Med_Task1/2/3` 15 each; `Dim_Task1/2/3` 16 each.
+Use and limits:
 
-Conditions per subject:
+- **Usable** for the `rppg` → `signal` → `vitals` part of the pipeline on real skin of Indian and Sierra Leonean subjects. The ROI mean is computed directly from each crop; the face detection, landmark and ROI steps are bypassed.
+- **Not usable** for the face frontend (detection, tracking, landmarks), C3, C7 or C4, because there are no full frames.
+- Evaluate on per-video mean HR only: average our windowed estimates over the whole clip. Weight results by video, not by duration, because durations vary 25-fold.
+- Rules:
+  - Exclude ROI crops flagged too dark or not skin.
+  - Keep a video if at least one ROI passes.
+  - Report per country.
+  - The skin check is rough. Replace it with the `quality` module's image checks once they exist.
+- Results are not directly comparable with the full-face pipeline. Report them in a separate table.
+- Identity: the README gives no subject-to-video mapping beyond one video per subject. Treat each video as one subject.
 
-| Recorded conditions | Subjects |
-|---|---|
-| Resting only | 73 |
-| Resting + Task1 | 5 |
-| Med Task1–3 | 8 |
-| Dim Task1–3 | 5 |
-| Dim + Med Task1–3 | 5 |
-| Bright + Dim Task1–3 | 4 |
-| Bright + Dim + Med Task1–3 | 2 |
-| Bright Task1–3 | 1 |
+## UBFC-rPPG (inventory 2026-12-01)
 
-Open questions for the organizer (unknown until answered; do not infer):
+Local copy: `datasets/raw/UBFC/` (adapter `facevitals.datasets.ubfc`). Cite Bobbia et al., Pattern Recognit. Lett. 2019. Use follows the terms on the dataset site.
 
-- Reference readings (HR, SpO₂, any PPG/ECG, BP) and their timestamps for each clip; `ML.py` expects a `NewDataFrameForTraining.csv` (`video_name`, SpO₂), which was not supplied.
-- Meaning of `Task1`/`Task2`/`Task3` (activity, posture, or another protocol step); they are not the competition's Task 1 (official Task 1 is the controlled HR baseline).
-- What `N` in `SRMC_N` denotes, and the lux values behind `Bright`/`Med`/`Dim`.
-- Camera models, subject distance, Fitzpatrick type and age (needed for the official `params` export).
-- The published data-collection protocol (IEC/23/FEB/177/08) and any designated test subjects.
+**Partial download.** The 20.4 GB `UBFC_DATASET.zip` was truncated during download; its central directory was missing. Complete entries were recovered by CRC-32 check, and the zip and the cut-off `subject10` were deleted. **Present:** `Agreement.xlsx`, all of DATASET_1 (8 videos), DATASET_2 `subject1`. **Missing:** the other DATASET_2 subjects (about 41); download them in smaller parts.
 
-Implications: accuracy metrics cannot be computed on this data until references arrive. The Bright/Med/Dim clips (about 30 subjects) are measured low-light data, making C1 feasible (D6). Mixed resolutions and frame rates must be recorded per clip in the manifest; clips below 30 fps are not Task 1 baseline conditions. Splits must group all clips of a subject together.
+| Part | Files | Video | Reference |
+|---|---|---|---|
+| DATASET_1 | `<name>/vid.avi`, `gtdump.xmp` (7 numbered + `after-exercise`) | raw 640×480, 28.67 fps (after-exercise 28.64), 42.7–117.6 s | CSV `time_ms, HR, SpO₂, PPG` at about 62.5 Hz on its own clock; span matches the video within 0.1 s |
+| DATASET_2 | `subject<N>/vid.avi`, `ground_truth.txt` | raw 640×480, 29.26 fps (subject1: 1547 frames, 52.8 s) | 3 rows `PPG / HR / time_s`, **one sample per frame** |
+
+Findings and rules:
+
+- **Container timing is synthetic.** The AVI timestamps are perfectly regular: 34.88 ms for DATASET_1, 34.17 ms for subject1. But the DATASET_2 time row shows that real capture was irregular: subject1 has a 0 ms step and a 223 ms gap. Frame *i* pairs with reference sample *i*. The real capture times are only in the reference file, so clips get the flag `reference_time_irregular`. How to use those times is decided in the reference-alignment task. Never treat the AVI rate as proof of uniform sampling.
+- **Consent table** (`Agreement.xlsx`, Subject 1–49: image consent / sharing consent).
+  - Sharing "NO" → exclude `no_share_consent`.
+  - Image consent missing or "NO" → flag `no_image_consent` (subject 27).
+  - The numbering appears to be DATASET_2's: the 7 subjects without consent or data (2, 6, 7, 19, 21, 28, 29) leave exactly 42. That is an inference, so DATASET_1 clips are flagged `consent_unknown`.
+  - **Never show frames from `no_image_consent` or `consent_unknown` clips** in slides, reports or the website.
+- **Identity.** DATASET_1 subjects are not identified, and `after-exercise` may be one of them, so all of DATASET_1 is **one split group** (`identity_unknown`). Overlap between DATASET_1 and DATASET_2 people is unknown.
+- `hr_bpm` in the manifest is the median of the device HR stream within 42–180 bpm, as a summary only. Evaluation uses the series through `load_ubfc_reference()`. Values out of band are flagged.
+- **No `ubfc_v1` split yet:** wait until the rest of DATASET_2 has been downloaded.
 
 ## Management architecture
 
@@ -99,8 +162,8 @@ All three may be combined; the official document allows any similar public datas
 | Dataset | Reference available | Evaluation level |
 |---|---|---|
 | UBFC-rPPG | PPG waveform + HR time series (Annexure 1) | Per-window HR and per-video mean HR; waveform checks |
-| AiPEX rPPG biases | Mean HR per video only (Annexure 1) | Per-video mean HR only |
-| Organizer SRMC | Not yet received | Decide once references arrive |
+| AiPEX rPPG biases | Mean HR per whole video (Masimo) | Per-video mean HR only; rPPG/HR stages only (ROI crops) |
+| Organizer SRMC | One PR reading per clip | Per-video HR only |
 
 Every dataset is evaluated on per-video mean HR; per-window metrics only where a time-resolved reference exists.
 
@@ -108,4 +171,16 @@ Suggested starting within-dataset split 70/15/15 by subject if sample size permi
 
 ## Storage policy
 
-`datasets/raw/` and `datasets/processed/` are ignored local storage; `datasets/manifests/` and `datasets/splits/` may contain only sanitized, shareable metadata. Restricted manifests and all human data stay outside Git. Do not publish restricted data in submissions beyond what licenses/consent and organizer rules permit. `submissions/` is a separate export staging area, not the canonical dataset. Use data versions and hashes for reproducibility. No actual dataset included in this starter.
+`datasets/raw/` and `datasets/processed/` are ignored local storage. `datasets/manifests/` is also ignored: the manifest holds clinical reference values per pseudonymous subject, so each teammate rebuilds it locally. `datasets/splits/` is shared in Git. Split files hold only group/subject IDs, split names and aggregated per-stratum counts. Restricted manifests and all human data stay outside Git.
+
+Rebuild the manifest and create splits (`conda activate myenv`; timing CSVs from `python -m facevitals.acquisition.inventory`):
+
+```
+python -m facevitals.datasets.manifest \
+    --srmc datasets/raw/FaceVitals --srmc-timing outputs/manifests/organizer_srmc_v2_timing.csv \
+    --aipex datasets/raw/rppg_biases --aipex-timing outputs/manifests/aipex_rppg_biases_timing.csv \
+    --out datasets/manifests/manifest.csv
+python -m facevitals.datasets.splits --manifest datasets/manifests/manifest.csv --dataset srmc --version v1
+```
+
+Per-clip SRMC rules live in `configs/datasets/srmc_rules.yaml` (`rules_version`). Split files are frozen: the CLI refuses to overwrite them, so any change needs a new version. Every subject group has a split, including groups whose clips are currently excluded, so a later fix does not reshuffle the split. Do not publish restricted data in submissions beyond what licenses/consent and organizer rules permit. `submissions/` is a separate export staging area, not the canonical dataset. Use data versions and hashes for reproducibility. No actual dataset included in this starter.
