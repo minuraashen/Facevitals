@@ -52,6 +52,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..contracts import ROI_ORDER, ContractError, FaceTrack, Frame, RoiId, RoiObservation
+from .skin_model import SkinModel
 
 __all__ = ["REGION_LANDMARKS", "RoiExtractor", "RoiGeometry"]
 
@@ -134,7 +135,8 @@ class RoiExtractor:
         clip_high: int = 250,
         erode_fraction: float = 0.10,
         outlier_k: float = float("inf"),
-        reject_dilate: int = 3,
+        reject_dilate: int = 0,
+        skin_model: SkinModel | None = None,
     ) -> None:
         self.roi_ids = tuple(RoiId(r) for r in roi_ids)
         self.min_valid_pixels = int(min_valid_pixels)
@@ -144,6 +146,7 @@ class RoiExtractor:
         self.erode_fraction = float(erode_fraction)
         self.outlier_k = float(outlier_k)
         self.reject_dilate = int(reject_dilate)
+        self.skin_model = skin_model
         for roi in self.roi_ids:
             if roi not in REGION_LANDMARKS:
                 raise ContractError(f"no landmark ring defined for {roi}")
@@ -275,8 +278,13 @@ class RoiExtractor:
         if pixels.size == 0:
             return np.zeros_like(geom.mask)
 
+        inside = self._pixel_gate(pixels)
+        if self.skin_model is not None:
+            # Frozen model: evaluates only, so membership cannot drift between
+            # frames the way a per-frame decision does.
+            inside &= self.skin_model.keep(pixels)
         keep = np.zeros_like(geom.mask)
-        keep[geom.mask] = self._pixel_gate(pixels)
+        keep[geom.mask] = inside
 
         if self.reject_dilate > 0:
             rejected = geom.mask & ~keep
