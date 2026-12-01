@@ -13,11 +13,23 @@ to a comment.
 
 Pixel gating
 ------------
-Pixels are excluded only when a channel is clipped at the sensor floor or
-ceiling, where the recorded value no longer tracks the light that produced it.
-Fixed chrominance thresholds (the YCrCb window the organizer baseline uses) are
-deliberately avoided: they shift with illumination and exclude darker skin,
-which is exactly what constraints C1 and C2 test for.
+Three things are excluded, none of them by a fixed colour threshold.
+
+1. **Clipped channels.** At the sensor floor or ceiling the recorded value no
+   longer tracks the light that produced it.
+2. **Boundary contamination.** The polygon is eroded before measuring, pulling
+   the forehead away from the hairline and eyebrows.
+3. **Non-skin content inside the region.** Forehead marks (a bindi, a vibhuti
+   line), stray hair and shadow are rejected as outliers against the region's
+   *own* robust statistics, in chromaticity and in brightness.
+
+The third test calibrates itself per subject and per frame, so it carries no
+assumption about skin tone. Fixed chrominance windows (the YCrCb box the
+organizer baseline uses) are deliberately avoided: they shift with illumination
+and exclude darker skin, which is exactly what constraints C1 and C2 test for.
+
+Thresholds are deliberately loose. Cardiac modulation is well under 1 % of the
+mean, so a gate tight enough to touch it would remove the signal being measured.
 """
 
 from __future__ import annotations
@@ -34,10 +46,21 @@ __all__ = ["REGION_LANDMARKS", "RoiExtractor", "RoiGeometry"]
 # Closed rings of MediaPipe face-mesh indices, ordered so the polygon does not
 # self-intersect. Cheek rings are the canonical mirror pairs of one another.
 REGION_LANDMARKS: dict[RoiId, tuple[int, ...]] = {
-    # Medial forehead: hairline-side boundary across the top, returning along
-    # the brow line. Stops above the eyebrows so brow hair is excluded.
+    # Lower medial forehead: the band between the brow line and the glabella,
+    # stopping well below the hairline.
+    #
+    # The obvious choice is the whole forehead, and it measures badly on this
+    # cohort: a vibhuti line sits across the *upper* forehead on many subjects,
+    # and being a translucent dusting it shifts chromaticity too little for any
+    # per-pixel outlier test to catch. Taking the lower band avoids it by
+    # construction. The bindi, which is opaque and saturated, is removed by the
+    # pixel gate instead. Verified on SRMC_N: the ash falls outside this ring
+    # while the gate punches out the bindi.
+    #
+    # The cost is real: about 2.4x fewer pixels than the full forehead, so
+    # roughly 1.5x less noise averaging. The cheeks remain the large regions.
     RoiId.FOREHEAD: (
-        103, 67, 109, 10, 338, 297, 332,
+        104, 69, 108, 151, 337, 299, 333,
         334, 296, 336, 9, 107, 66, 105,
     ),
     # Subject's right malar region -> appears on the LEFT of the image.
@@ -96,15 +119,73 @@ class RoiExtractor:
         min_visibility: float = 0.5,
         clip_low: int = 5,
         clip_high: int = 250,
+        erode_fraction: float = 0.10,
+        outlier_k: float = 4.0,
     ) -> None:
         self.roi_ids = tuple(RoiId(r) for r in roi_ids)
         self.min_valid_pixels = int(min_valid_pixels)
         self.min_visibility = float(min_visibility)
         self.clip_low = int(clip_low)
         self.clip_high = int(clip_high)
+        self.erode_fraction = float(erode_fraction)
+        self.outlier_k = float(outlier_k)
         for roi in self.roi_ids:
             if roi not in REGION_LANDMARKS:
                 raise ContractError(f"no landmark ring defined for {roi}")
+
+    # -- pixel gate --------------------------------------------------------
+
+    @staticmethod
+    def _robust_z(values: np.ndarray) -> np.ndarray:
+        """Absolute deviation from the median, scaled by the MAD.
+
+        The MAD tolerates up to half the sample being contaminated, so a bindi
+        or an ash line does not drag the centre onto itself. A zero MAD means
+        the values are effectively uniform, so nothing is an outlier.
+        """
+        median = np.median(values, axis=0)
+        mad = np.median(np.abs(values - median), axis=0) * 1.4826
+        mad = np.where(mad <= 1e-9, np.inf, mad)
+        return np.abs(values - median) / mad
+
+    def _pixel_gate(self, pixels: np.ndarray) -> np.ndarray:
+        """Which pixels in a region are usable skin. ``pixels`` is N x 3 uint8."""
+        values = pixels.astype(np.float64)
+
+        keep = np.all(
+            (values >= self.clip_low) & (values <= self.clip_high), axis=1
+        )
+        if keep.sum() < 8:
+            return keep
+
+        usable = values[keep]
+        brightness = usable.sum(axis=1)
+
+        # Chromaticity removes overall illumination, so shading across the
+        # forehead does not look like a different material, while a red bindi
+        # or a grey ash line does.
+        safe = np.where(brightness <= 1e-9, 1.0, brightness)[:, None]
+        chroma = usable / safe
+
+        z_chroma = self._robust_z(chroma).max(axis=1)
+        z_bright = self._robust_z(brightness[:, None])[:, 0]
+        inliers = (z_chroma <= self.outlier_k) & (z_bright <= self.outlier_k)
+
+        keep[np.flatnonzero(keep)] = inliers
+        return keep
+
+    def _erode(self, mask: np.ndarray) -> np.ndarray:
+        """Pull the mask away from its own boundary (hairline, eyebrows)."""
+        if self.erode_fraction <= 0 or mask.size == 0:
+            return mask
+        cv2 = _require_cv2()
+        radius = round(min(mask.shape) * self.erode_fraction)
+        if radius < 1:
+            return mask
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1,) * 2)
+        eroded = cv2.erode(mask.astype(np.uint8), kernel).astype(bool)
+        # Never erode a region out of existence; keep the original if it would.
+        return eroded if eroded.sum() >= self.min_valid_pixels else mask
 
     # -- geometry ----------------------------------------------------------
 
@@ -156,13 +237,32 @@ class RoiExtractor:
             hull = cv2.convexHull(local)
             mask = np.zeros((y1 - y0, x1 - x0), dtype=np.uint8)
             cv2.fillPoly(mask, [hull], 1)
-            bool_mask = mask.astype(bool)
+            bool_mask = self._erode(mask.astype(bool))
             out[roi] = RoiGeometry(
                 roi, polygon, (x0, y0, x1, y1), bool_mask, int(bool_mask.sum())
             )
         return out
 
     # -- statistics --------------------------------------------------------
+
+    def measured_masks(
+        self, frame: Frame, track: FaceTrack
+    ) -> dict[RoiId, tuple[tuple[int, int, int, int], np.ndarray]]:
+        """Per ROI, the bbox and the boolean mask of pixels actually measured.
+
+        This is the polygon after erosion and after the pixel gate, so it shows
+        what the statistics were computed from rather than what was requested.
+        """
+        out: dict[RoiId, tuple[tuple[int, int, int, int], np.ndarray]] = {}
+        for roi, geom in self.geometry(frame, track).items():
+            x0, y0, x1, y1 = geom.bbox_xyxy
+            measured = np.zeros_like(geom.mask)
+            if geom.polygon_pixels:
+                pixels = frame.rgb[y0:y1, x0:x1][geom.mask]
+                if pixels.size:
+                    measured[geom.mask] = self._pixel_gate(pixels)
+            out[roi] = (geom.bbox_xyxy, measured)
+        return out
 
     def extract(self, frame: Frame, track: FaceTrack) -> RoiObservation:
         """Per-ROI raw RGB means and spatial standard deviations.
@@ -191,10 +291,7 @@ class RoiExtractor:
             if pixels.size == 0:
                 continue
 
-            # Exclude pixels clipped at either end of the sensor range.
-            usable = np.all(
-                (pixels >= self.clip_low) & (pixels <= self.clip_high), axis=1
-            )
+            usable = self._pixel_gate(pixels)
             n_usable = int(usable.sum())
             counts[i] = n_usable
             visibility[i] = n_usable / geom.polygon_pixels
