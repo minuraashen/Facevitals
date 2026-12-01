@@ -16,10 +16,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Face detection/landmarks and video I/O. Pin exact versions after Pi compatibility testing.
+# Face detection/landmarks and video I/O.
+# mediapipe>=1.0 is required, not merely preferred: 1.x removed
+# mp.solutions.face_mesh, and the code targets the Tasks API (FaceLandmarker).
+# mediapipe pulls its own opencv-contrib-python, so OpenCV is not pinned here;
+# listing a second opencv distribution alongside it causes conflicting installs.
+# Versions this branch was developed and tested against are recorded below.
 vision = [
-    "opencv-python-headless>=4.9",
-    "mediapipe>=0.10",
+    "mediapipe>=1.0,<2",
 ]
 # Submission export (.mat v7.3 is HDF5-based; v5 .mat cannot hold >2 GB of raw video).
 export = [
@@ -29,6 +33,15 @@ dev = [
     "pytest>=8",
     "ruff>=0.5",
 ]
+
+# Versions the Round 1 preprocessing branch was tested against, on Windows,
+# CPU only. Not yet verified on Raspberry Pi OS (docs/preprocessing.md).
+[tool.facevitals.tested-with]
+python = "3.13.9"
+mediapipe = "1.2.3"
+opencv-contrib-python = "5.1.0.95"
+numpy = "2.5.5"
+scipy = "1.18.1"
 
 [tool.setuptools.packages.find]
 where = ["src"]

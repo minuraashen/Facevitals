@@ -13,24 +13,25 @@ Design rules enforced here (see AGENTS.md and docs/PROJECT_PLAN.md section 3):
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 import numpy as np
 
 __all__ = [
-    "RoiId",
     "ROI_ORDER",
-    "Frame",
+    "ContractError",
     "FaceTrack",
+    "Frame",
+    "RoiId",
     "RoiObservation",
     "SignalWindow",
-    "WaveformCandidate",
-    "VitalParameter",
     "Validity",
+    "VitalParameter",
     "VitalResult",
-    "ContractError",
+    "WaveformCandidate",
 ]
 
 
@@ -99,7 +100,7 @@ class Frame:
         sequence_id: int,
         source_id: str,
         metadata: Mapping[str, Any] | None = None,
-    ) -> "Frame":
+    ) -> Frame:
         """Build a frame from an OpenCV-style BGR image (explicit channel reorder)."""
         if not isinstance(bgr, np.ndarray) or bgr.ndim != 3 or bgr.shape[2] != 3:
             raise ContractError("BGR input must be HxWx3")
@@ -234,7 +235,7 @@ class SignalWindow:
         object.__setattr__(self, "valid", _readonly(valid))
 
     @classmethod
-    def from_observations(cls, observations: Sequence[RoiObservation]) -> "SignalWindow":
+    def from_observations(cls, observations: Sequence[RoiObservation]) -> SignalWindow:
         """Stack observations. Raises if targets or ROI layouts differ (no target switching)."""
         if not observations:
             raise ContractError("cannot build a window from zero observations")
