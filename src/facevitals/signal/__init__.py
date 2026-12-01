@@ -2,6 +2,6 @@
 
 from facevitals.signal.filters import HR_BAND_HZ, bandpass
 from facevitals.signal.resample import resample_uniform
-from facevitals.signal.spectrum import dominant_frequency
+from facevitals.signal.spectrum import dominant_frequency, spectral_snr_db
 
-__all__ = ["HR_BAND_HZ", "bandpass", "dominant_frequency", "resample_uniform"]
+__all__ = ["HR_BAND_HZ", "bandpass", "dominant_frequency", "resample_uniform", "spectral_snr_db"]

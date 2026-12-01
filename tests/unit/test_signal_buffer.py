@@ -30,7 +30,7 @@ def test_memory_is_constant_over_a_long_run():
     ids, cap = [id(a) for a in arrays], buf.capacity
     feed(buf, 30, 3600)  # one simulated hour at 30 fps
     assert [id(a) for a in [buf._t, buf._mean, buf._std, buf._vis, buf._valid, buf._motion]] == ids
-    assert len(buf) == cap == 1201
+    assert len(buf) == cap == 1225  # 20 s x 60 fps x 1.02 + 1
     w = buf.window()
     assert w.state is BufferState.READY and w.window.n_samples == 600
     assert w.window.duration_s == pytest.approx(599 / 30)
@@ -110,6 +110,12 @@ def test_roi_currently_broken_is_not_ready():
     assert w.roi_ready.tolist() == [True, True, False] and w.roi_span_s[2] == 0.0
 
 
+def test_nominal_max_fps_is_supported():
+    buf = SignalBuffer(window_s=5, max_fps=60)
+    feed(buf, 60.004, 6)  # a 60 fps stream measured slightly above 60
+    assert buf.window().state is BufferState.READY
+
+
 def test_unsupported_sampling_and_dropped_frames():
     buf = SignalBuffer(window_s=10, min_fps=6)
     feed(buf, 5, 12)
@@ -158,7 +164,7 @@ def test_frame_by_frame_equals_batch_windows():
 
 def test_from_config():
     buf = SignalBuffer.from_config({"observation_window_s": 10, "max_gap_s": 0.25})
-    assert buf.window_s == 10 and buf.max_gap_s == 0.25 and buf.capacity == 601
+    assert buf.window_s == 10 and buf.max_gap_s == 0.25 and buf.capacity == 613
 
 
 # ---------------------------------------------------------------- gap check + waveform

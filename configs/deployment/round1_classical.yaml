@@ -1,7 +1,7 @@
 # Round 1 classical HR pipeline: starting configuration.
 # Values are initial design choices from docs/PROJECT_PLAN.md, NOT tuned or measured.
 # Any change used in a reported result must be versioned (bump config_version).
-config_version: "r1-classical-0.4"   # 0.4: ROI extraction (D21) + signal buffer (D22); 0.3: landmarks (D20); 0.2: detector + tracker (D18, D19)
+config_version: "r1-classical-0.5"   # 0.5: first HR baseline (D23); 0.4: ROI extraction (D21) + signal buffer (D22); 0.3: landmarks (D20); 0.2: detector + tracker (D18, D19)
 
 acquisition:
   expected_color_order: RGB          # OpenCV sources must convert via Frame.from_bgr
@@ -49,7 +49,9 @@ rppg:
 hr:
   band_hz: [0.7, 3.0]                # 42-180 bpm, official document
   update_interval_s: 1.0
-  spectral_method: welch             # periodogram / FFT peak to compare
+  spectral_method: periodogram       # Hann periodogram peak (implemented); Welch and peak counting are comparisons
+  roi_combination: median            # D23 first run: median of usable ROIs' HR; best-SNR / SNR-weighted to compare
+  clip_estimate: median_of_valid     # evaluation only: one HR per clip = median of the valid 1 s outputs
   output_range_bpm: [40, 180]
 
 quality:

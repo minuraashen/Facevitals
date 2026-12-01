@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision, reason, status. Revisit by adding a new entry rather than editing old ones.
 
+## 2026-12-01: First HR baseline
+
+| # | Decision | Reason | Status |
+|---|---|---|---|
+| D23 | First end-to-end HR pipeline (`runtime.HrPipeline` = `FrontendStage` + `SignalStage`, same code for files and camera). Every 1 s once the buffer is ready: per method (GREEN, POS, CHROM) and per ready ROI, waveform → Hann periodogram peak in 0.7–3 Hz → bpm, plus spectral SNR (de Haan 2013 eq. 19; template half-width max(0.1 Hz, 2 / window), recorded only). Method HR = **median of the usable ROIs' HRs**. One HR per clip for scoring = **median of the valid 1 s outputs**. Frontend output cached per clip (`outputs/roi_cache/<frontend key>/`, numbers only) so rPPG-side comparisons replay in seconds. Metrics: MAE, RMSE, Pearson r, Bland–Altman (N−1), **% within ±5 bpm** (`acc_5bpm_pct`), coverage; clip and subject level | Baseline for the one-step-at-a-time comparisons (D12); GREEN/POS/CHROM are the organizer-named methods (official document, MATLAB workflow) from the local papers. The ±5 bpm metric was requested by the team | **Baseline only, not a selection.** Run `outputs/benchmarks/hr_baseline/20261201-184706` (SRMC train, 195 clips, 140 subjects; config 0.5). Clip level: CHROM MAE 14.0 / RMSE 18.7 / r 0.20 / within ±5 bpm 28.3 % / bias −5.7; POS 17.3 / 22.9 / 0.18 / 27.7 % / −12.4; GREEN 23.3 / 29.2 / 0.02 / 19.5 % / −20.8. Coverage 159/195 clips (34 of the 36 misses are shorter than ~21 s, the 1 s lock + 20 s window; S_AB70, S_AB74 have ROIs valid only ~45 % of frames). All methods read low (predictions mostly 60–80 bpm, references 80–90); not a global timing error (30 fps clips: median pred/ref 0.96), the 848×480 20 fps clips are worse (CHROM bias −13). The reference is one oximeter reading per clip at an unknown time, which limits any method's agreement |
+
 ## 2026-12-01: Signal buffer
 
 | # | Decision | Reason | Status |

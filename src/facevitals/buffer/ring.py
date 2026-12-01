@@ -31,6 +31,8 @@ from facevitals.contracts import ROI_ORDER, ContractError, RoiId, RoiObservation
 
 __all__ = ["BufferState", "BufferWindow", "SignalBuffer"]
 
+FPS_TOL = 0.02  # measured rates within 2 % of the limits count as supported
+
 
 class BufferState(str, Enum):
     EMPTY = "empty"
@@ -62,7 +64,8 @@ class SignalBuffer:
         self.roi_ids = tuple(RoiId(r) for r in roi_ids)
         self.window_s, self.max_gap_s = float(window_s), float(max_gap_s)
         self.max_fps, self.min_fps, self.drop_factor = float(max_fps), float(min_fps), float(drop_factor)
-        k, c = len(self.roi_ids), math.ceil(window_s * max_fps) + 1
+        # 2 % headroom: a nominal 60 fps stream measures 60.0x fps (FPS_TOL)
+        k, c = len(self.roi_ids), math.ceil(window_s * max_fps * (1 + FPS_TOL)) + 1
         self.capacity = c
         self._t = np.zeros(c)
         self._seq = np.zeros(c, np.int64)
@@ -175,7 +178,7 @@ class SignalBuffer:
         need = window_s - (med if np.isfinite(med) else 0.0) - 1e-6
         span_all = float(t_last - t_all[0])
 
-        if dt.size and not (self.min_fps <= fps <= self.max_fps):
+        if dt.size and not (self.min_fps * (1 - FPS_TOL) <= fps <= self.max_fps * (1 + FPS_TOL)):
             state = BufferState.UNSUPPORTED_SAMPLING
         elif span_all >= need and dt.size:
             state = BufferState.READY
