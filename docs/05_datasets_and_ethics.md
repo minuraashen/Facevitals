@@ -25,6 +25,7 @@
 - Intro video: full organizer dataset = **1,909 participants**, **3 skin tones × 3 lighting conditions × 3 task types** ([11](11_video_intro_notes.md)); access issues reported with Google accounts
 - Preparation: **no anti-pyretics, intense activity, food or drink before capture**
 - Split: **Controlled, Hospital and Low Light** recordings
+- **Delivered (1 Dec 2026) as two sets: `SRMC_N` = Normal and `SRMC_AB` = Abnormal subjects**, confirmed by the ground truth. Normal vs Abnormal is kept as a subject-group column in the manifest, not as a folder (see `Dataset/README.md`).
 - Study design: **Task 1 (Brisk Walk), Task 2 (Staircase Climbing), Task 3 (Sit-ups)** — exercise to vary HR/BP
 - Available readings: **HR, BP, SpO₂, Temperature**
 

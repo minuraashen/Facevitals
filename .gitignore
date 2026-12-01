@@ -10,3 +10,6 @@ Public_Datasets/**
 !Public_Datasets/**/
 !Public_Datasets/**/README.md
 !Public_Datasets/**/.gitkeep
+
+# Python caches
+__pycache__/

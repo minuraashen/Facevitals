@@ -83,8 +83,8 @@ Round1_Baseline/
   Round1_LowLight_C1.mat       # one .mat per condition/constraint
   Round1_LowResolution_C4.mat
   Round1_LowBandwidth_C5.mat
-  Subject001_TypeIII_Controlled/  target_video.mp4  reference_signal.csv  processed_output.csv   # folder named by the dataset pattern (see 10 #19)
-  Subject002_TypeV_LowLight/      ...
+  SubjectN045_Fair_LowLight/      target_video.mp4  reference_signal.csv  processed_output.csv   # folder named by the dataset pattern (see 10 #19), generated from Dataset/subjects_manifest.csv
+  SubjectN012_MediumFair_Hospital/ ...                                                         # skin tone = organizer's 3-level scale (Fair / MediumFair / Dark)
   report.pdf  (IEEE conference format)
   slides.pptx
   demo_video.mp4
