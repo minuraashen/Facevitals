@@ -121,6 +121,7 @@ class RoiExtractor:
         clip_high: int = 250,
         erode_fraction: float = 0.10,
         outlier_k: float = 4.0,
+        reject_dilate: int = 3,
     ) -> None:
         self.roi_ids = tuple(RoiId(r) for r in roi_ids)
         self.min_valid_pixels = int(min_valid_pixels)
@@ -129,6 +130,7 @@ class RoiExtractor:
         self.clip_high = int(clip_high)
         self.erode_fraction = float(erode_fraction)
         self.outlier_k = float(outlier_k)
+        self.reject_dilate = int(reject_dilate)
         for roi in self.roi_ids:
             if roi not in REGION_LANDMARKS:
                 raise ContractError(f"no landmark ring defined for {roi}")
@@ -245,6 +247,34 @@ class RoiExtractor:
 
     # -- statistics --------------------------------------------------------
 
+    def _measured(self, frame: Frame, geom: RoiGeometry) -> np.ndarray:
+        """Boolean mask, shaped to the bbox, of the pixels actually measured.
+
+        The per-pixel gate rejects a mark's core but keeps its rim: those edge
+        pixels are a blend of mark and skin, so they are not extreme enough to
+        be outliers on their own. Dilating the rejected set removes that halo.
+        Verified on a bindi, whose anti-aliased edge survived the gate alone.
+        """
+        if geom.polygon_pixels == 0:
+            return np.zeros_like(geom.mask)
+        x0, y0, x1, y1 = geom.bbox_xyxy
+        pixels = frame.rgb[y0:y1, x0:x1][geom.mask]
+        if pixels.size == 0:
+            return np.zeros_like(geom.mask)
+
+        keep = np.zeros_like(geom.mask)
+        keep[geom.mask] = self._pixel_gate(pixels)
+
+        if self.reject_dilate > 0:
+            rejected = geom.mask & ~keep
+            if rejected.any():
+                cv2 = _require_cv2()
+                r = self.reject_dilate
+                kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)
+                grown = cv2.dilate(rejected.astype(np.uint8), kernel).astype(bool)
+                keep = geom.mask & ~grown
+        return keep
+
     def measured_masks(
         self, frame: Frame, track: FaceTrack
     ) -> dict[RoiId, tuple[tuple[int, int, int, int], np.ndarray]]:
@@ -253,16 +283,10 @@ class RoiExtractor:
         This is the polygon after erosion and after the pixel gate, so it shows
         what the statistics were computed from rather than what was requested.
         """
-        out: dict[RoiId, tuple[tuple[int, int, int, int], np.ndarray]] = {}
-        for roi, geom in self.geometry(frame, track).items():
-            x0, y0, x1, y1 = geom.bbox_xyxy
-            measured = np.zeros_like(geom.mask)
-            if geom.polygon_pixels:
-                pixels = frame.rgb[y0:y1, x0:x1][geom.mask]
-                if pixels.size:
-                    measured[geom.mask] = self._pixel_gate(pixels)
-            out[roi] = (geom.bbox_xyxy, measured)
-        return out
+        return {
+            roi: (geom.bbox_xyxy, self._measured(frame, geom))
+            for roi, geom in self.geometry(frame, track).items()
+        }
 
     def extract(self, frame: Frame, track: FaceTrack) -> RoiObservation:
         """Per-ROI raw RGB means and spatial standard deviations.
@@ -286,20 +310,15 @@ class RoiExtractor:
                 continue
 
             x0, y0, x1, y1 = geom.bbox_xyxy
-            patch = frame.rgb[y0:y1, x0:x1]
-            pixels = patch[geom.mask]
-            if pixels.size == 0:
-                continue
-
-            usable = self._pixel_gate(pixels)
-            n_usable = int(usable.sum())
+            measured = self._measured(frame, geom)
+            n_usable = int(measured.sum())
             counts[i] = n_usable
             visibility[i] = n_usable / geom.polygon_pixels
 
             if n_usable < self.min_valid_pixels or visibility[i] < self.min_visibility:
                 continue
 
-            values = pixels[usable].astype(np.float64)
+            values = frame.rgb[y0:y1, x0:x1][measured].astype(np.float64)
             mean_rgb[i] = values.mean(axis=0)
             std_rgb[i] = values.std(axis=0)
             valid[i] = True
