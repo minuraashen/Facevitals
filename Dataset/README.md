@@ -53,6 +53,30 @@ Normal vs Abnormal is a **subject group**, not a recording condition, and the na
 
 Durations run from 5 s to 41 s (median 31 s). Bitrates run from 1.4 to 85 Mbps (median 7.9 Mbps), all well above C5's 500 kbps. 19 clips are shorter than 20 s.
 
+### Inspection of `SRMC_AB` (added 1 Dec 2026)
+
+**Download layout:** `SRMC_AB-20261201T053253Z-1-001/-002/-003`, again Drive parts of one folder (`SRMC_AB/`). Together they hold **99 videos from 99 subjects** (`S_AB1` … `S_AB101`), 5.9 GB. All are **resting** clips of ward patients, 30–35 s long.
+
+**Ground truth:** the `Abnormal` sheet has 101 rows. 99 match a video exactly. `S_AB27_Task1` and `S_AB37_Resting` have no video (`has_video = 0`).
+
+**Who:**
+- wards: General 46, HDU 30, ICU 19, Resp/TB 4;
+- 52 female / 47 male, age 10–88 (median 56);
+- skin tone: Medium Fair 62, Dark 33, Fair 4.
+
+**Readings:** wider than in SRMC_N.
+- PR 40–131 bpm (median 83; 2 below 50, 5 above 110);
+- **SpO₂ 74–100 %** (median 95). These are real desaturations, valuable for Round 2;
+- systolic BP 84–174 mmHg.
+
+**Video formats:**
+- 1920×1080 / 1920×1440 HEVC (48);
+- 1920×1080 or 1080×1920 H.264 (24);
+- **2160×3840 HEVC 4K (13)**, the heaviest to decode;
+- 848×480 H.264 (12).
+
+26 clips carry 90° rotation metadata; OpenCV applies it, and the front end retries other rotations if no face is found.
+
 **Privacy:** the sheets contain **patient names and diagnoses**. They must never be committed, shared or copied into submission files. Our manifest keeps only the ID and the vitals.
 
 ## Layout (organised 1 Dec 2026 by `tools/organize_dataset.py`)
@@ -60,7 +84,7 @@ Durations run from 5 s to 41 s (median 31 s). Bitrates run from 1.4 to 85 Mbps (
 ```
 Dataset/
   Controlled/   103 videos  ← volunteers: Bright + Med tasks (66) and resting clips (37, light assumed)
-  Hospital/      46 videos  ← ward patients: resting (41) and walking (5); SRMC_AB will go here too
+  Hospital/     145 videos  ← ward patients: SRMC_N resting (41) and walking (5); SRMC_AB resting (99)
   LowLight/      48 videos  ← volunteers: Dim tasks (real C1 data), incl. 3 without ground truth
   subjects_manifest.csv     ← one row per video / ground-truth row, de-identified (generated)
   move_log.csv              ← every move (old → new path), used by --undo (generated)
@@ -110,7 +134,7 @@ It is generated from the ground-truth CSVs and the video files. **Never edit it 
 | `vitiligo` | 1 for the vitiligo subject (C2-relevant) |
 | `lux` | **Empty**: illuminance is not in the organizer data |
 | `width` … `bitrate_kbps` | Video metadata read with OpenCV (resolution, fps, frames, duration, codec, rotation, size, bitrate), `short_clip` = under 20 s |
-| `split` | Empty for now; train / val / test is assigned later, per `split_group` |
+| `split` | Left empty here. The frozen subject-independent splits live in `config/splits_round1.csv` (per `split_group`; made by `tools/make_splits.py`) |
 | `notes` | Data-quality flags (below) |
 
 The manifest leaves out NAME, HEALTH ISSUES (diagnoses) and the Drive links. A check after generation found no name, diagnosis or link in it.
@@ -120,6 +144,9 @@ The manifest leaves out NAME, HEALTH ISSUES (diagnoses) and the Drive links. A c
 | Finding | Videos | Handling |
 |---|---|---|
 | `S_N43_Dim_Task1/2/3` have no ground-truth row | 3 | Kept in `LowLight/`, `has_gt = 0`, **excluded from evaluation** |
+| `S_AB27_Task1`, `S_AB37_Resting` have a ground-truth row but no video | 2 | Manifest rows with `has_video = 0` |
+| 26 SRMC_AB clips have rotation metadata 90° (portrait phone) | 26 | OpenCV applies it; the face-finding rotation retry covers any mismatch |
+| 13 SRMC_AB clips are 4K HEVC | 13 | Decoded at full resolution; constraint branches start from a 1280 px copy |
 | `N074` and `N092`: same name, age and sex, different readings | 2 | Possibly the same person, so they share `split_group = N074` |
 | `S_N50_Dim_Task3`: the name differs from N050's other 5 rows | 1 | Probably a data-entry error; kept as N050 (ask the organizer if it matters) |
 | `N060`, `N061`: skin tone differs across their 3 rows (Fair vs Medium Fair) | 6 | Row value kept; `skin_tone_subject` = majority |
