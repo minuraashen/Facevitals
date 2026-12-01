@@ -147,8 +147,15 @@ class RoiExtractor:
                 continue
 
             local = np.round(polygon - [x0, y0]).astype(np.int32)
+            # Fill the convex hull rather than the raw ring. The index lists
+            # name the landmarks of a region but not their boundary order, and
+            # an out-of-order ring self-intersects: fillPoly then keeps only
+            # slivers, which on a real face landed on hair and background
+            # instead of skin. These regions are convex, so the hull is the
+            # region, and it cannot depend on how the indices are listed.
+            hull = cv2.convexHull(local)
             mask = np.zeros((y1 - y0, x1 - x0), dtype=np.uint8)
-            cv2.fillPoly(mask, [local], 1)
+            cv2.fillPoly(mask, [hull], 1)
             bool_mask = mask.astype(bool)
             out[roi] = RoiGeometry(
                 roi, polygon, (x0, y0, x1, y1), bool_mask, int(bool_mask.sum())
