@@ -8,10 +8,8 @@
 ## Where the data lives in our repo (set up 1 Dec 2026)
 - **Organizer data** → [`../Dataset/`](../Dataset/README.md): `Controlled/`, `Hospital/`, `LowLight/`, named `Subject{ID}_{SkinTone}_{Condition}_{Parameter}.ext` (rule book §3).
 - **The organizer dataset is the primary data** for tuning and evaluation: about 5 GB, South Indian subjects, the closest match to the private test set.
-- **Public data** → [`../Public_Datasets/`](../Public_Datasets/README.md), kept small and in its original layout:
-  - UBFC-rPPG, to check our implementation against published numbers;
-  - rPPG-biases, for an Indian skin-tone signal check (optional);
-  - MCD-rPPG, a subset later and only for pretraining or Round 2–3 cross-checks.
+- **Public data** → [`../Public_Datasets/`](../Public_Datasets/README.md): **only rPPG-biases** (Indian and Sierra Leonean subjects, Annexure 1), a skin-tone-matched check of the signal step. Implementation correctness is checked with synthetic traces and a reference POS implementation instead of UBFC.
+- UBFC-rPPG and MCD-rPPG are not used for now.
 - PURE, MMPD and BH-rPPG were dropped.
 - Both folders are git-ignored apart from their READMEs.
 
