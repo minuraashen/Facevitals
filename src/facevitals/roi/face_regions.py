@@ -11,25 +11,38 @@ image for a face looking at the camera. The index rings below are mirror pairs
 in the canonical mesh, so the convention is checked by a test rather than left
 to a comment.
 
-Pixel gating
-------------
-Three things are excluded, none of them by a fixed colour threshold.
+Keeping non-skin content out
+----------------------------
+Two exclusions are active, both geometric and therefore *constant over time*:
 
-1. **Clipped channels.** At the sensor floor or ceiling the recorded value no
-   longer tracks the light that produced it.
-2. **Boundary contamination.** The polygon is eroded before measuring, pulling
-   the forehead away from the hairline and eyebrows.
-3. **Non-skin content inside the region.** Forehead marks (a bindi, a vibhuti
-   line), stray hair and shadow are rejected as outliers against the region's
-   *own* robust statistics, in chromaticity and in brightness.
+1. **Region choice.** The forehead ring is the lower medial band, which sits
+   below where a vibhuti line is applied.
+2. **Erosion.** The polygon is pulled off its own boundary, away from the
+   hairline and the eyebrows, which move with expression.
 
-The third test calibrates itself per subject and per frame, so it carries no
-assumption about skin tone. Fixed chrominance windows (the YCrCb box the
-organizer baseline uses) are deliberately avoided: they shift with illumination
-and exclude darker skin, which is exactly what constraints C1 and C2 test for.
+Clipped channels are also dropped, on the separate ground that at the sensor
+floor or ceiling the recorded value no longer tracks the light at all.
 
-Thresholds are deliberately loose. Cardiac modulation is well under 1 % of the
-mean, so a gate tight enough to touch it would remove the signal being measured.
+A per-pixel colour test is available (``outlier_k``) but is **off by default**,
+and the reason is measured rather than assumed. On SRMC_N it removed the bindi,
+worth about 3.7 % in amplitude since a static mark dilutes the pulse without
+adding variance, and in exchange it raised frame-to-frame jitter in the green
+mean from 0.298 % to 0.407 % — 37 % more noise, inside the band the pulse lives
+in. A gate that re-decides every frame makes the measured pixel set itself vary
+over time, and cardiac modulation is under 1 % of the mean.
+
+This matches the literature rather than contradicting it. de Haan & Jeanne
+(2013, III-C) do apply a skin mask "to remove all pixels containing facial hairs
+and facial features", and Wang et al. (2017, V-A) produce theirs with a learned
+OC-SVM classifier, not a rule in colour space. Wang also records the two failure
+modes seen here: pixels that "contain a combination of skin and non-skin", and
+masks that degrade "with dark skin-tone" — the same bias that rules out the
+fixed YCrCb window the organizer baseline uses.
+
+The principled upgrade is therefore a learned skin model, fitted once per
+subject in face-normalised coordinates and then held fixed, so that the mask
+excludes marks without varying frame to frame. Until that exists, geometry
+alone is the better trade.
 """
 
 from __future__ import annotations
@@ -120,7 +133,7 @@ class RoiExtractor:
         clip_low: int = 5,
         clip_high: int = 250,
         erode_fraction: float = 0.10,
-        outlier_k: float = 4.0,
+        outlier_k: float = float("inf"),
         reject_dilate: int = 3,
     ) -> None:
         self.roi_ids = tuple(RoiId(r) for r in roi_ids)
