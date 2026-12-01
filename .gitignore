@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Licensed papers and the official competition document: keep local only
+files/
+docs/references/*.pdf
+*.pdf
+
+# Human data: never in Git. Facial video and clinical references are
+# restricted by consent and the dataset agreement.
+datasets/raw/
+datasets/processed/
+outputs/
+*.mp4
+*.avi
+*.mov
+*.MOV
+*.mkv
+*.mat
+*.h5
+*.hdf5
+*.npz
+
+# Model weights (store elsewhere; record hashes in configs)
+deployment/models/
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.tflite
+*.task
+*.pkl
+*.joblib
