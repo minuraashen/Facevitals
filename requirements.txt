@@ -1,0 +1,8 @@
+# FaceVitals Round 1 pipeline (tested on Windows 11, Python 3.14, 1 Dec 2026)
+numpy==2.5.5
+scipy==1.18.1
+opencv-python==5.1.0.95
+pandas==3.1.2
+matplotlib==3.11.2
+mediapipe==1.2.3
+imageio-ffmpeg==0.8.2

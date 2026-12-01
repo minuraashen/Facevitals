@@ -13,3 +13,13 @@ Public_Datasets/**
 
 # Python caches
 __pycache__/
+
+# Local environment and generated outputs
+.venv/
+cache/
+outputs/
+
+# Submission outputs (contain organizer videos; never commit)
+Round1_Baseline/
+Round2_HR_SpO2/
+results*/
