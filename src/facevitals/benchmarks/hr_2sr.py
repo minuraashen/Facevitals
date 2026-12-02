@@ -23,6 +23,7 @@ import dataclasses
 import json
 import sys
 import time
+import zlib
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
 from multiprocessing import get_context
@@ -75,7 +76,7 @@ def frontend_clip(job: tuple) -> dict:
     import cv2
 
     from facevitals.acquisition import VideoFileSource
-    from facevitals.degradation.simulate import resize_c4
+    from facevitals.degradation.simulate import low_light, resize_c4
     from facevitals.roi.extract import mask_moments, polygon_mask
     from facevitals.roi.full_skin import SCHEME, full_skin_mask
     from facevitals.vision.landmarks import roi_polygons
@@ -87,11 +88,14 @@ def frontend_clip(job: tuple) -> dict:
         stage = FrontendStage.from_config(cfg)
         dark, bright = cfg["roi"].get("dark_max", 5), cfg["roi"].get("bright_min", 250)
         records, cnt, mean, corr, parity = [], [], [], [], 0.0
+        rng = np.random.default_rng(zlib.crc32(clip_id.encode())) if condition == "c1" else None  # D70
         with VideoFileSource(video) as src:
             for f in src:
                 if condition.startswith("c4_"):
                     small, _ = resize_c4(np.asarray(f.rgb), condition[3:])
                     f = dataclasses.replace(f, rgb=np.ascontiguousarray(small))
+                elif condition == "c1":
+                    f = dataclasses.replace(f, rgb=low_light(np.asarray(f.rgb), rng=rng))
                 r, rec = stage.process(f)
                 records.append(rec)
                 c_i, m_i, k_i = np.zeros(4, np.int64), np.full((4, 3), np.nan), np.full((4, 3, 3), np.nan)
