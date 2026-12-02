@@ -7,24 +7,26 @@
     "band_lo_hz": 0.5,
     "band_hi_hz": 3.3,
     "gop_comb": "off",
+    "fusion": "geo",
+    "clip_estimator": "track_median",
     "prior_mu": 86.65126050420169,
     "prior_sd": 15.519153080257817,
     "prior_gamma": 0.0
   },
   "gating": {
-    "gamma_max": 1.0
+    "gamma_max": 0.75
   },
   "calibrator": {
     "mean": [
-      0.1664585224929738
+      0.17017181832624428
     ],
     "std": [
-      0.042262020798112226
+      0.05087146451402446
     ],
     "w": [
-      0.7475546559133971
+      0.6692149389154195
     ],
-    "b": 0.348096826502915,
+    "b": 0.40825968516805394,
     "features": [
       "peak_mass_raw"
     ],
