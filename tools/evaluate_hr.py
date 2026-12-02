@@ -154,15 +154,20 @@ def process(record, detector, estimator, args):
         if update.track is None:
             continue
         tracked += 1
-        buffer.append(extractor.extract(frame, update.track))
+        buffer.append(extractor.extract(frame, update.track,
+                                        motion_px=update.motion_px))
         reference = references.extract(
             frame, update.track, face_boxes=tuple(d.bbox_xywh for d in detections))
         background.append(reference.pooled_mean_rgb()[1])
 
-    window = buffer.window()
+    if args.select == "calmest":
+        window = buffer.calmest_window(args.select_s, require_full=False)
+    else:
+        window = buffer.window()
     if window is None:
         row["note"] = "no usable window"
         return row
+    row["motion_median"] = round(buffer.motion_summary()["median"], 4)
 
     row.update(frames=tracked, seconds=round(window.duration_s, 1),
                fps=round(window.effective_fps, 2),
@@ -254,6 +259,11 @@ def main(argv=None) -> int:
     parser.add_argument("--methods", nargs="+", default=["green", "pos", "chrom"])
     parser.add_argument("--protocol", default=None, help="e.g. Resting")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--select", choices=["latest", "calmest"], default="latest",
+                        help="which stretch of the buffer to measure; 'calmest' "
+                             "follows de Haan & Jeanne eq. 17")
+    parser.add_argument("--select-s", type=float, default=15.0,
+                        help="length of the calmest stretch to select")
     parser.add_argument("--jobs", type=int, default=1,
                         help="clips to process in parallel (each worker holds "
                              "its own detector, about 500 MB)")

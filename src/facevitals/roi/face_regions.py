@@ -285,7 +285,8 @@ class RoiExtractor:
             for roi, geom in self.geometry(frame, track).items()
         }
 
-    def extract(self, frame: Frame, track: FaceTrack) -> RoiObservation:
+    def extract(self, frame: Frame, track: FaceTrack,
+                motion_px: float | None = None) -> RoiObservation:
         """Per-ROI raw RGB means and spatial standard deviations.
 
         Means stay on the native 0-255 scale with the DC level intact; SpO2 in
@@ -330,4 +331,5 @@ class RoiExtractor:
             valid_pixel_count=counts,
             visibility=visibility,
             valid=valid,
+            motion_px=motion_px,
         )

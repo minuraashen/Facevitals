@@ -20,6 +20,7 @@ from enum import Enum
 import numpy as np
 
 from ..contracts import FaceTrack, Validity
+from ..quality import landmark_motion
 from .face_landmarks import FaceDetection
 
 __all__ = ["DesignatedTargetTracker", "TargetPolicy", "TargetUpdate", "iou"]
@@ -57,6 +58,10 @@ class TargetUpdate:
     status: Validity
     identity_changed: bool = False
     n_faces: int = 0
+    # Median landmark displacement since the previous frame of this same
+    # target, in pixels. None on the first frame of a track, and after a
+    # reset, because there is nothing to compare against.
+    motion_px: float | None = None
 
     @property
     def has_target(self) -> bool:
@@ -94,6 +99,7 @@ class DesignatedTargetTracker:
         self._target_id: int | None = None
         self._last_bbox: tuple[float, float, float, float] | None = None
         self._last_seen_s: float | None = None
+        self._last_landmarks = None
 
     # -- state -------------------------------------------------------------
 
@@ -178,8 +184,15 @@ class DesignatedTargetTracker:
                 self._next_track_id += 1
                 identity_changed = True
 
+        # Measured before the new landmarks replace the old ones, and only
+        # within one identity: displacement across a target change is not
+        # motion, it is a different person.
+        motion = None if identity_changed else landmark_motion(
+            self._last_landmarks, chosen.landmarks_xy, chosen.bbox_xywh[2])
+
         self._last_bbox = chosen.bbox_xywh
         self._last_seen_s = timestamp_s
+        self._last_landmarks = chosen.landmarks_xy
 
         track = FaceTrack(
             track_id=self._target_id,
@@ -189,4 +202,4 @@ class DesignatedTargetTracker:
             is_designated_target=True,
             landmarks_xy=chosen.landmarks_xy,
         )
-        return TargetUpdate(track, Validity.OK, identity_changed, n_faces)
+        return TargetUpdate(track, Validity.OK, identity_changed, n_faces, motion)

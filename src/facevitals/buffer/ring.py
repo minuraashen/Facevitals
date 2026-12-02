@@ -180,6 +180,76 @@ class RoiRingBuffer:
             return None
         return SignalWindow.from_observations(list(self._samples))
 
+    def calmest_window(
+        self, duration_s: float, require_full: bool = True
+    ) -> SignalWindow | None:
+        """The stretch of ``duration_s`` with the least frame-to-frame motion.
+
+        de Haan & Jeanne (2013, eq. 17) do not run CHROM over a whole
+        recording; they select the 500 consecutive frames with the smallest
+        summed inter-frame difference. Their published figures are therefore
+        for the calmest stretch of each clip, and taking the most recent
+        stretch instead compares against a different experiment.
+
+        Falls back to :meth:`window` when the buffer carries no motion
+        measurements, rather than silently returning an arbitrary stretch and
+        calling it the calmest.
+        """
+        samples = list(self._samples)
+        if len(samples) < max(self.min_samples, 2):
+            return None
+
+        motion = [s.motion_px for s in samples]
+        if all(m is None for m in motion):
+            return self.window(require_full=False)
+
+        timestamps = np.array([s.timestamp_s for s in samples])
+        # The first sample of a track has no predecessor, so its motion is
+        # unknown; treat it as the median rather than as perfect stillness.
+        known = [m for m in motion if m is not None]
+        fill = float(np.median(known))
+        cost = np.array([fill if m is None else m for m in motion])
+
+        total = timestamps[-1] - timestamps[0]
+        if total < duration_s:
+            if require_full:
+                return None
+            return self.window(require_full=False)
+
+        best: tuple[int, int] | None = None
+        best_cost = np.inf
+        stop = 0
+        for start in range(len(samples)):
+            stop = max(stop, start)
+            while (stop < len(samples)
+                   and timestamps[stop] - timestamps[start] < duration_s):
+                stop += 1
+            if stop >= len(samples):
+                break  # no full-length window starts here or later
+            segment = cost[start:stop + 1]
+            # Mean, not sum: all candidates span the same duration but an
+            # irregular source can fit different sample counts into it, and a
+            # sum would then favour whichever stretch dropped frames.
+            value = float(segment.mean())
+            if value < best_cost:
+                best_cost, best = value, (start, stop + 1)
+
+        if best is None:
+            return self.window(require_full=False)
+        chosen = samples[best[0]:best[1]]
+        if len(chosen) < max(self.min_samples, 2):
+            return None
+        return SignalWindow.from_observations(chosen)
+
+    def motion_summary(self) -> dict[str, float]:
+        """Median and spread of the buffered motion, for logging and quality."""
+        known = [s.motion_px for s in self._samples if s.motion_px is not None]
+        if not known:
+            return {"n": 0, "median": float("nan"), "p90": float("nan")}
+        values = np.asarray(known, dtype=np.float64)
+        return {"n": float(values.size), "median": float(np.median(values)),
+                "p90": float(np.percentile(values, 90))}
+
     def coverage(self) -> float:
         """Fraction of buffered ROI samples that are valid, across all ROIs.
 
