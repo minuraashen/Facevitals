@@ -22,7 +22,7 @@
 - Camera on tripod **40–60 cm** from a seated subject, **dedicated light source**
 - References: **pulse oximeter, thermometer, BP device** recorded in sync
 - Skin tone classified with the **Von Luschan chart** — **majorly 3 tones** (i.e. limited Fitzpatrick coverage — relevant to C2)
-- Intro video: full organizer dataset = **1,909 participants**, **3 skin tones × 3 lighting conditions × 3 task types** ([11](11_video_intro_notes.md)); access issues reported with Google accounts
+- Training session ([11](11_video_intro_notes.md)): 3 skin tones × 3 lighting levels (**Dim ≈ 200, Med ≈ 1000+, Bright ≈ 2000+ lux**) × 3 tasks; abnormal subjects only rest. The automatic transcript says "1909 participants", but no PDF gives a count and we received **202 subjects** (103 N + 99 AB), so treat that number as unverified. Access issues were reported with Google accounts
 - Preparation: **no anti-pyretics, intense activity, food or drink before capture**
 - Split: **Controlled, Hospital and Low Light** recordings
 - **Delivered (1 Dec 2026) as two sets: `SRMC_N` = Normal and `SRMC_AB` = Abnormal subjects**, confirmed by the ground truth. Normal vs Abnormal is kept as a subject-group column in the manifest, not as a folder (see `Dataset/README.md`).

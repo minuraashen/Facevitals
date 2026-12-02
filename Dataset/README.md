@@ -85,7 +85,7 @@ Durations run from 5 s to 41 s (median 31 s). Bitrates run from 1.4 to 85 Mbps (
 Dataset/
   Controlled/   103 videos  ← volunteers: Bright + Med tasks (66) and resting clips (37, light assumed)
   Hospital/     145 videos  ← ward patients: SRMC_N resting (41) and walking (5); SRMC_AB resting (99)
-  LowLight/      48 videos  ← volunteers: Dim tasks (real C1 data), incl. 3 without ground truth
+  LowLight/      48 videos  ← volunteers: Dim tasks (≈ 200 lux, so NOT C1 ≤ 50 lux data), incl. 3 without ground truth
   subjects_manifest.csv     ← one row per video / ground-truth row, de-identified (generated)
   move_log.csv              ← every move (old → new path), used by --undo (generated)
   PatientDetails_Normal.xlsx, *.csv  ← organizer ground truth, untouched (contains names, never share)
@@ -132,7 +132,7 @@ It is generated from the ground-truth CSVs and the video files. **Never edit it 
 | `spo2`, `bp_sys`, `bp_dia`, `temp_f`, `pr_bpm` | **Reference readings**: one spot value per video. `pr_bpm` is the HR reference. |
 | `ward_type`, `ward_raw` | `General`/`HDU`/`ICU`/`Resp/TB`/`None (volunteer)`; original text |
 | `vitiligo` | 1 for the vitiligo subject (C2-relevant) |
-| `lux` | **Empty**: illuminance is not in the organizer data |
+| `lux` | **Empty**: no per-clip lux in the organizer data. Training session (docs/11 §4): Dim ≈ 200, Med ≈ 1000+, Bright ≈ 2000+ lux (approximate; untagged clips unknown) |
 | `width` … `bitrate_kbps` | Video metadata read with OpenCV (resolution, fps, frames, duration, codec, rotation, size, bitrate), `short_clip` = under 20 s |
 | `split` | Left empty here. The frozen subject-independent splits live in `config/splits_round1.csv` (per `split_group`; made by `tools/make_splits.py`) |
 | `notes` | Data-quality flags (below) |

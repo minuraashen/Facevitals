@@ -121,7 +121,7 @@ Cheapest to *simulate and evaluate* credibly: **C4** (resize), **C5** (ffmpeg), 
 ## ✅ Team decision (30 Nov 2026): **C1 + C4 + C5**
 | Constraint | Why | How we simulate (on raw, unmasked videos) |
 |---|---|---|
-| **C1 Low light (≤ 50 lux)** | Organizer dataset already has low-light recordings; explicitly named in the system requirements | Gamma/gain reduction to ≤ 50 lux equivalent + Gaussian/Poisson sensor noise; plus real low-light clips |
+| **C1 Low light (≤ 50 lux)** | Explicitly named in the system requirements. The organizer's *Dim* recordings are **≈ 200 lux** (training session 0:17:38, [11](11_video_intro_notes.md)), so they are **not** C1 data, only dimmer real recordings | Linear-light gain to the ≤ 50 lux equivalent of each recording's light level, plus shot and read noise (docs/14 §3) |
 | **C4 Low resolution (≤ VGA, QVGA stress)** | Pure downscaling, no special subjects; supports edge story | Resize to 640×480 and 320×240 |
 | **C5 Low bandwidth (≤ 500 kbps, ≤ 10 fps)** | ffmpeg re-encode; ties into Raspberry Pi / remote deployment | H.264 at ≤ 500 kbps, frame rate ≤ 10 fps (≥ 6 fps Nyquist floor) |
 

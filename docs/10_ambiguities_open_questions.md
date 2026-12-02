@@ -25,7 +25,7 @@ Status legend: ✅ resolved · 🟡 resolved by our interpretation (state it in 
 | 13 | **Final venue: ICASSP or ICIP** | ✅ | Training slide timeline: **Final at ICASSP 2027, 16–21 May 2027.** |
 | 14 | **Is a Raspberry Pi required?** | 🟡 | The rule book says "recommended, optional … where a Raspberry Pi is used". The **training slide** says *"Optional common target (MathWorks Raspberry Pi Blockset). Round 3 judges real-time performance on it,"* and Round 3 says *"Build a hardware setup with good efficiency."* → Officially optional, but the newest wording assumes it. **Plan for a Raspberry Pi in Round 3.** Keep the Round 1 pipeline lightweight (classical POS/CHROM) so it ports easily. |
 | 15 | **C2 skin-tone "pre-specified tolerance"** | ✅ (N/A) | We didn't choose C2. If we add it later, we define the tolerance ourselves in the report. |
-| 16 | **Validation set vs test set** | 🟡 | Criteria 2 and 3 are separate. Intro video: organizers test on a **private set** (about 30 s videos, medical-grade reference, possibly a live feed). → We report our own validation and test results on subject-independent splits, and our code must run on unseen videos. |
+| 16 | **Validation set vs test set** | ✅ | Criteria 2 and 3 are separate. Training session ([11](11_video_intro_notes.md) §1): no official validation or test set will be released; organizers test on a **private set** of about 30 s videos **and a live camera feed**, against medical-grade instruments (live feed). → We report our own validation and test results on subject-independent splits, and our code must run on unseen videos. |
 | 17 | **Round 1 "uncontrolled conditions" not defined** | ✅ | The training slide for Round 1 doesn't mention "uncontrolled" at all. It says *"Extract HR … handle more constraints … explain the techniques used for each constraint."* → The "uncontrolled" part **is the constraint conditions** (C1, C4, C5 for us). |
 | 18 | **Pilot dataset has mostly 3 skin tones** | ✅ (fact) | Confirmed by the slide (*"Majorly 3 Tones"*) and the video (3 skin tones). This only matters for C2, which we didn't choose. |
 
@@ -39,14 +39,16 @@ Status legend: ✅ resolved · 🟡 resolved by our interpretation (state it in 
 | 22 | **Data-source documentation** | ✅ | Slide: *"Pick any one route — and document it clearly."* Public datasets: respect the licence, cite, **screen-record your full process**. Own data: IRB documents in Round 1, and record lux, skin type and age band. |
 
 ## Questions still worth asking the organizer
-1. **(Blocking for size)** Must `facial_video` inside the `.mat` hold every raw frame, or can it reference `target_video.mp4`, the analysed resolution, or the face crop?
-2. **(Blocking for public data)** Can we include public-dataset videos (UBFC) in the submission, or should we cite them and screen-record instead?
-3. For simulated constraints, should we submit the original raw video, the degraded video, or both, along with the simulation script?
-4. How is the private test run: do they call our main function on their videos? What input and output interface do they expect?
-5. *(Later)* Which folder is Round 3's? Is per-subject BP calibration with a cuff allowed? When will the organizer dataset with BP be available? Is a length or format specified for the demo video?
+*(Revised 2 Dec 2026 after reading the training-session transcript, [11](11_video_intro_notes.md). Already answered there: scoring is one HR per whole video; Round 1 evaluation includes a live camera; the reference devices were synchronized with the recording. The public-dataset question was dropped because we use organizer data only.)*
+1. **(Blocking for size)** Must `facial_video` inside the `.mat` hold every raw frame, or can it reference `target_video.mp4` (unmodified original) with its resolution, frame rate and frame count?
+2. **Live feed:** how will camera access be given in Round 1: our code on their machine with a webcam, or remote access to ours? Is a command or output format expected?
+3. For simulated constraints, should we submit only the raw video plus the simulation code, or also the degraded videos?
+4. Is there a size limit for the submission file? (Ours is about 2–3 GB with the original videos.)
+5. Should the submission contain only our held-out test recordings (55), or results for all organizer recordings?
+6. *(Later)* Which folder is Round 3's? Is per-subject BP calibration with a cuff allowed? When will the organizer dataset with BP be available? Is a length or format specified for the demo video?
 
 ## User's own unclear points
 - **What exactly is `target_video.mp4`?** Not defined. Our reading: the video(s) we evaluated on and report results for, i.e. our held-out **test split** (subjects never used for training or validation). This is separate from the organizers' **private** test set, which they run our code on themselves. The starter code also opens `VideoReader('target_video.mp4')`, so it is simply "the video being processed".
-- **"Raw" means unedited by us, not "well-lit".** A real low-light recording (organizer dataset Low Light split) is itself a raw video for C1.
+- **"Raw" means unedited by us, not "well-lit".** The organizer's Dim recordings are raw videos, but at **≈ 200 lux** they are not C1 (≤ 50 lux) data ([11](11_video_intro_notes.md) §4). C1 is simulated in code from each raw recording.
 
 *(Add more here as they come up.)*
