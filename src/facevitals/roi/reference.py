@@ -133,6 +133,7 @@ class ReferenceExtractor:
         min_pixels: int = 200,
         clip_low: int = 5,
         clip_high: int = 250,
+        frame_mean_stride: int = 8,
     ) -> None:
         if len(patch_ids) != 2:
             raise ValueError("two patches are expected, one each side")
@@ -143,6 +144,11 @@ class ReferenceExtractor:
         self.min_pixels = int(min_pixels)
         self.clip_low = int(clip_low)
         self.clip_high = int(clip_high)
+        # The fallback reference is a mean over two million pixels, and it was
+        # costing a fifth of the whole per-frame budget. Every 8th pixel in
+        # each direction is 1/64 of the work; for a mean over that many
+        # samples the difference is far below the drift being measured.
+        self.frame_mean_stride = max(int(frame_mean_stride), 1)
 
     def patches(self, frame: Frame, track: FaceTrack) -> dict[str, tuple[int, int, int, int]]:
         """Patch boxes as x0, y0, x1, y1, clamped to the frame."""
@@ -208,5 +214,7 @@ class ReferenceExtractor:
             pixel_count=counts,
             # The whole-frame mean is a cruder reference but never unavailable,
             # so it is the fallback when both patches are rejected.
-            frame_mean_rgb=frame.rgb.reshape(-1, 3).astype(np.float64).mean(axis=0),
+            frame_mean_rgb=frame.rgb[::self.frame_mean_stride,
+                                     ::self.frame_mean_stride]
+            .reshape(-1, 3).astype(np.float64).mean(axis=0),
         )

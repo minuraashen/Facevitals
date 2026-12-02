@@ -130,6 +130,16 @@ class VideoFileSource:
         Identifier recorded on every frame. Defaults to the file name.
     max_frames:
         Stop after this many frames. Useful for smoke tests.
+    target_fps:
+        Emit at most this many frames per second, skipping the rest. This is
+        plain frame-skip decimation, which is what the official C5 recipe
+        specifies, and it is also the cheapest way to cut processing cost:
+        every stage downstream runs once per emitted frame.
+
+        Decoding still happens for every frame, since the container does not
+        allow otherwise, but decoding is the smallest cost in the chain.
+        Timestamps stay the container's own, so the measured rate remains
+        truthful rather than assumed.
     """
 
     def __init__(
@@ -137,14 +147,17 @@ class VideoFileSource:
         path: str | Path,
         source_id: str | None = None,
         max_frames: int | None = None,
+        target_fps: float | None = None,
     ) -> None:
         self.path = Path(path)
         if not self.path.is_file():
             raise FileNotFoundError(f"Video file not found: {self.path}")
         self.source_id = source_id or self.path.name
         self.max_frames = max_frames
+        self.target_fps = float(target_fps) if target_fps else None
         self._capture = None
         self._report = TimingReport()
+        self.frames_skipped = 0
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -200,6 +213,8 @@ class VideoFileSource:
 
         sequence_id = 0
         previous_ts: float | None = None
+        last_emitted: float | None = None
+        min_interval = 1.0 / self.target_fps if self.target_fps else None
 
         while True:
             if self.max_frames is not None and sequence_id >= self.max_frames:
@@ -247,8 +262,24 @@ class VideoFileSource:
                 sequence_id += 1
                 continue
 
-            if previous_ts is not None:
-                self._report.intervals_s.append(timestamp_s - previous_ts)
+            # Decimate after timestamping, so the kept frames carry their real
+            # presentation times and the measured rate stays honest.
+            # The 0.95 tolerance matters: without it a 30 fps source asked
+            # for 10 fps yields 7.5, because three intervals of 1/30 fall a
+            # hair short of 1/10 and the fourth frame is taken instead.
+            if (min_interval is not None and last_emitted is not None
+                    and timestamp_s - last_emitted < min_interval * 0.95):
+                self.frames_skipped += 1
+                previous_ts = timestamp_s
+                sequence_id += 1
+                continue
+            # Intervals are between *emitted* frames, not decoded ones, or a
+            # decimated source would report the rate it was read at rather
+            # than the rate everything downstream actually sees.
+            previous_emitted, last_emitted = last_emitted, timestamp_s
+
+            if previous_emitted is not None:
+                self._report.intervals_s.append(timestamp_s - previous_emitted)
             if self._report.first_timestamp_s is None:
                 self._report.first_timestamp_s = timestamp_s
             self._report.last_timestamp_s = timestamp_s

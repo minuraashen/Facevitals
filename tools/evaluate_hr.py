@@ -147,7 +147,8 @@ def process(record, detector, estimator, args):
     tracker = DesignatedTargetTracker()
     buffer = RoiRingBuffer(window_s=args.window_s, max_gap_s=0.5, max_fps=60.0)
     background, tracked = [], 0
-    for frame in VideoFileSource(record.path, max_frames=args.max_frames).frames():
+    for frame in VideoFileSource(record.path, max_frames=args.max_frames,
+                                 target_fps=args.target_fps).frames():
         detections = detector.detect(frame)
         update = tracker.update(detections, frame.timestamp_s,
                                 (frame.width, frame.height))
@@ -259,6 +260,9 @@ def main(argv=None) -> int:
     parser.add_argument("--methods", nargs="+", default=["green", "pos", "chrom"])
     parser.add_argument("--protocol", default=None, help="e.g. Resting")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--target-fps", type=float, default=None,
+                        help="decimate to this rate; 10 matches the official C5 "
+                             "condition and cuts the per-frame work accordingly")
     parser.add_argument("--select", choices=["latest", "calmest"], default="latest",
                         help="which stretch of the buffer to measure; 'calmest' "
                              "follows de Haan & Jeanne eq. 17")
