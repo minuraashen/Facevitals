@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 from facevitals import metrics  # noqa: E402
 
-DEFAULT = ["c4_640x480", "c4_320x240", "c1_50", "c1_50_auto", "c1_25", "c1_10", "c1_5",
+DEFAULT = ["c4_640x480", "c4_320x240", "c1_50", "c1_50_auto", "c1_333", "c1_333_auto", "c1_167", "c1_67", "c1_33",
            "c5", "c5_drop", "c5_bf", "c5_250k", "c5_150k", "c5_ondevice"]
 
 

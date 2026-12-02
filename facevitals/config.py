@@ -58,10 +58,14 @@ class BackEndConfig:
 
 @dataclass
 class C1Config:
-    baseline_lux: float = 300.0        # assumed lux of the controlled recordings (Task 1 spec >= 300 lux; no lux in data)
+    baseline_lux: float = 2000.0       # light level at which e_per_dn holds = the organizer's Bright recordings
+                                       # (training session: Dim ~200, Med ~1000+, Bright ~2000+ lux, docs/11 §4).
+                                       # The phones auto-exposed every recording, so a simulated scene depends only on
+                                       # the target lux. (Was 300 until 2 Dec 2026: that mislabelled 333 lux as "50".)
     e_per_dn: float = 40.0             # electrons per 8-bit DN at baseline exposure. Calibrated (docs/14 §3) so the
                                        # auto mode at ~1/9 of baseline light adds ~3.7 DN temporal noise in mid-grey,
-                                       # matching the organizer Dim clips (3-4 DN vs 1-2 DN in Bright, measured)
+                                       # matching the organizer Dim clips (3-4 DN vs 1-2 DN in Bright, measured);
+                                       # 1/9 ~ Dim/Bright = 200/2000 lux, consistent with baseline_lux = 2000
     read_noise_e: float = 3.0
     max_gain: float = 8.0              # ISO cap for the auto-exposure variant
 

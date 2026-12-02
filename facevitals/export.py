@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 import scipy.io
 
-from .constraints import ffmpeg_exe
+from .constraints import ffmpeg_exe, parse_condition
 from .metrics import summary
 
 MAT_NAME = {"base": "Round1_Baseline_None", "c1_50": "Round1_LowLight_C1",
@@ -32,8 +32,8 @@ COND_LABEL = {"base": "Baseline_None", "c1_50": "LowLight_C1", "c4_640x480": "Lo
               "c5_ondevice": "LowBandwidth_C5_ondevice"}
 CONSTRAINT_DESC = {
     "base": "None (unconstrained baseline, original recording)",
-    "c1_50": "C1 low light: 50 lux equivalent, fixed exposure (linear-light sensor model, shot+read noise)",
-    "c1_50_auto": "C1 low light: 50 lux equivalent, ISO-capped auto exposure",
+    "c1_50": "C1 low light: 50 lux, fixed exposure (linear-light sensor model, shot+read noise; reference 2000 lux = organizer Bright)",
+    "c1_50_auto": "C1 low light: 50 lux, ISO-capped auto exposure (x8; reference 2000 lux = organizer Bright)",
     "c4_640x480": "C4 low resolution: fit inside 640x480, antialiased bicubic",
     "c4_320x240": "C4 low resolution stress: fit inside 320x240, antialiased bicubic",
     "c5": "C5 low bandwidth: H.264 500 kbps, 10 fps, <=640 px, no B-frames, sender averages the frames of each 1/10 s",
@@ -115,7 +115,9 @@ def _per_subject(res, arrays, row, cond, video_rel, c5info, frames=None) -> dict
     met = dict(abs_error_bpm=float(abs(err)) if np.isfinite(err) else np.nan,
                error_bpm=float(err) if np.isfinite(err) else np.nan)
     par = dict(camera_resolution=f"{int(row.width)}x{int(row.height)} source; analysed {int(shape[1]) if np.isfinite(shape[1]) else 0}x{int(shape[0]) if np.isfinite(shape[0]) else 0}",
-               frame_rate=fv["analysed_fps"], illuminance_lux="not recorded by organizers" if not cond.startswith("c1") else "50 lux equivalent (simulated)",
+               frame_rate=fv["analysed_fps"], illuminance_lux=(f"{parse_condition(cond)['c1'][0]:g} lux (simulated)" if cond.startswith("c1") else
+                                {"Bright": "about 2000 lux (organizer Bright)", "Med": "about 1000 lux (organizer Med)",
+                                 "Dim": "about 200 lux (organizer Dim)"}.get(str(row.light), "not recorded by organizers")),
                recording_light=str(row.light) if isinstance(row.light, str) else "not tagged",
                camera_subject_distance_cm="40-60 (organizer protocol)",
                skin_tone=str(row.skin_tone), skin_type_scale="organizer 3-level (Fair/MediumFair/Dark); Fitzpatrick not provided",
