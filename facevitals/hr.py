@@ -123,7 +123,12 @@ def prepare(tr: dict, cfg: BackEndConfig):
     # "comb" subtracts it from every trace directly (also removes a real pulse at fs/P: kept for comparison).
     P = None
     codec = None
-    if cfg.gop_comb != "off":
+    # on-device traces are computed from camera frames before any encoding: there is no codec pattern to find,
+    # and a false detection would regress part of the pulse out (docs/14 §6.4)
+    c5meta = (tr.get("meta") or {}).get("c5") or {}
+    no_codec = isinstance(c5meta, dict) and c5meta.get("mode") == "on-device traces"
+    info["codec_check"] = not no_codec
+    if cfg.gop_comb != "off" and not no_codec:
         ref = X[:, IDX["frame"] * 3 + 1]
         # only periods whose fundamental fs/P falls inside the pulse band matter; out-of-band pumping
         # (e.g. period 3-8 at 30 fps = 3.75-10 Hz) is removed by the band-pass anyway
