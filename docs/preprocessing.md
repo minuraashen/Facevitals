@@ -4,10 +4,11 @@ Video in, a bounded window of raw per-ROI colour out, with an explicit way to
 refuse at every stage.
 
 ```
-VideoFileSource / LiveCameraSource  ->  Frame           RGB uint8, container PTS
-FaceLandmarker -> TargetTracker     ->  FaceTrack       track_id, 478 landmarks
-RoiExtractor                        ->  RoiObservation  raw RGB mean + spatial std
-RoiRingBuffer                       ->  SignalWindow    T x K ROIs x 3 channels
+VideoFileSource / LiveCameraSource  ->  Frame                 RGB uint8, container PTS
+FaceLandmarker -> TargetTracker     ->  FaceTrack             track_id, 478 landmarks
+RoiExtractor                        ->  RoiObservation        raw RGB mean + spatial std
+ReferenceExtractor                  ->  ReferenceObservation  background, no pulse
+RoiRingBuffer                       ->  SignalWindow          T x K ROIs x 3 channels
 ```
 
 Nothing downstream of this exists yet: there is no pulse extraction and no HR
@@ -120,6 +121,41 @@ the pixel count:
 
 `RoiId.FULL_SKIN` is outside `ROI_ORDER`, so it is opt-in and K is unchanged
 for existing callers.
+
+## Background references
+
+A facial trace mixes the pulse, the subject moving, and the scene's lighting
+drifting. The third dominates here, and no single ROI can separate it because
+every facial pixel carries all three. `ReferenceExtractor` samples two patches
+either side of the face: by construction they carry everything except the
+pulse. A patch is rejected if it leaves the frame or touches **any** detected
+face, the target's or a bystander's, and the whole-frame mean is the fallback
+when both are rejected.
+
+Measuring the regression this enables, on band power (0-0.5 Hz is drift,
+0.7-3 Hz is where a pulse would be):
+
+| clip | r(roi,bg) | drift: none / raw / low-passed | pulse band: none / raw / low-passed |
+|---|---|---|---|
+| S_N34 | 0.629 | 0.287 / 0.185 / **0.166** | 0.0577 / 0.0891 / **0.0563** |
+| S_N21 | 0.756 | 0.197 / 0.240 / 0.251 | 0.0827 / 0.1163 / **0.0832** |
+| S_N44 Dim | 0.756 | 1.228 / 0.154 / **0.134** | 0.3335 / 0.4460 / **0.3374** |
+| S_AB45 | -0.010 | 0.100 / 0.099 / 0.099 | 0.0617 / 0.0620 / **0.0618** |
+
+Two things the signal stage should not have to rediscover:
+
+**Low-pass the reference before subtracting.** Subtracting the raw background
+injects its broadband shot noise into the pulse band, raising power there by
+35-55% on every clip. Removing only the slow part takes out *more* drift and
+leaves the pulse band intact.
+
+**Gate on correlation.** Where background and face shared illumination drift
+fell by up to 87%, on the Dim clip most of all. Where they did not the
+regression was correctly inert. On S_N21 drift *rose* despite a high overall
+correlation, so this needs a gate in front of it rather than blind subtraction.
+
+The regression itself is not in this module: window length and filter design
+belong to the signal stage.
 
 ## What is not established
 
