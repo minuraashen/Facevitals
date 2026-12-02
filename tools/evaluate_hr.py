@@ -200,9 +200,18 @@ def main(argv=None) -> int:
     parser.add_argument("--methods", nargs="+", default=["green", "pos", "chrom"])
     parser.add_argument("--protocol", default=None, help="e.g. Resting")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--resume", action="store_true",
+                        help="skip clips already present in --out")
+    parser.add_argument("--report-only", action="store_true",
+                        help="re-print the metrics from an existing --out, processing nothing")
     args = parser.parse_args(argv)
 
     import pandas as pd
+
+    if args.report_only:
+        frame = pd.read_csv(args.out)
+        report(frame.dropna(subset=["reference_pr"]), args)
+        return 0
 
     records = [r for r in load_records(args.root) if r.pulse_rate is not None]
     if args.protocol:
@@ -211,11 +220,22 @@ def main(argv=None) -> int:
         rng = np.random.default_rng(args.seed)
         records = [records[i] for i in
                    sorted(rng.choice(len(records), args.limit, replace=False))]
-    print(f"{len(records)} clips, {len({r.subject_id for r in records})} subjects")
+    done_ids: set[str] = set()
+    rows: list[dict] = []
+    if args.resume and Path(args.out).is_file():
+        existing = pd.read_csv(args.out)
+        rows = existing.to_dict("records")
+        done_ids = set(existing["video_id"].astype(str))
+        records = [r for r in records if r.video_id not in done_ids]
+        print(f"resuming: {len(done_ids)} clips already done")
+
+    print(f"{len(records)} clips to process, "
+          f"{len({r.subject_id for r in records})} subjects")
 
     detector = FaceLandmarkerDetector(max_faces=1, input_max_side=320)
     estimator = HeartRateEstimator()
-    rows, started = [], time.perf_counter()
+    started = time.perf_counter()
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     for i, record in enumerate(records, 1):
         try:
             row = process(record, detector, estimator, args)
@@ -224,6 +244,9 @@ def main(argv=None) -> int:
                    "reference_pr": record.pulse_rate,
                    "note": f"{type(exc).__name__}: {exc}"}
         rows.append(row)
+        # Written after every clip, not at the end: a long run has to survive
+        # being interrupted, and these take about a minute each.
+        pd.DataFrame(rows).to_csv(args.out, index=False)
         done = ", ".join(f"{m}={row.get(f'{m}_bg', row.get(f'{m}_raw'))}"
                          for m in args.methods)
         print(f"[{i:>3}/{len(records)}] {record.video_id:<24} ref {record.pulse_rate:>5.0f}"
@@ -231,7 +254,6 @@ def main(argv=None) -> int:
     detector.close()
 
     frame = pd.DataFrame(rows)
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     frame.to_csv(args.out, index=False)
     elapsed = time.perf_counter() - started
     print(f"\n{len(frame)} clips in {elapsed / 60:.1f} min -> {args.out}")
