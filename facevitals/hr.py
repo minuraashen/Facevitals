@@ -37,12 +37,22 @@ class HRResult:
     window_spectra: np.ndarray | None = None   # fused per-window spectra used for the clip estimate (T x K)
 
 
-def clip_from_spectra(E: np.ndarray, grid: np.ndarray, mu: float, sd: float, gamma: float) -> float:
-    """Clip HR = argmax of the time-averaged posterior, posterior_t ~ E_t * prior^gamma (per-window normalised).
-    Lets evaluation re-fit the prior (mu, sd from training folds only) without re-running the front end."""
+CLIP_MODES = ("posterior", "geo_time", "track_median")
+
+
+def clip_from_spectra(E: np.ndarray, grid: np.ndarray, mu: float, sd: float, gamma: float,
+                      mode: str = "posterior", sigma_bpm: float = 3.0, jump: float = 1e-3) -> float:
+    """Clip HR from per-window spectra, posterior_t ~ E_t * prior^gamma (per-window normalised).
+    mode "posterior": argmax of the time-averaged posterior; "geo_time": argmax of its geometric mean over
+    windows (a peak must persist); "track_median": median of the Viterbi track. Lets evaluation re-fit the
+    prior (mu, sd from training folds only) without re-running the front end."""
     lp = -0.5 * ((grid - mu) / sd) ** 2
     post = E * np.exp(gamma * (lp - lp.max()))
     post /= post.sum(1, keepdims=True)
+    if mode == "geo_time":
+        return float(grid[np.argmax(np.log(post + 1e-3 / len(grid)).mean(0))])
+    if mode == "track_median":
+        return float(np.median(_viterbi(grid, np.log(post + 1e-12), sigma_bpm, jump)))
     return float(grid[np.argmax(post.mean(0))])
 
 
@@ -174,39 +184,50 @@ def estimate(tr: dict, cfg: BackEndConfig, keep_bvp: bool = True) -> HRResult | 
     for m in cfg.methods:
         for r in rois:
             bvps[(m, r)] = dsp.bandpass(PROJ[m](R[:, IDX[r]], fs, cfg.proj_win_s), fs, lo, hi)
-    refs = []
-    for tag, use_pos, use_green in (("bg", True, True), ("bg_pos", True, False), ("bg_green", False, True)):
-        if tag not in cfg.regress:
-            continue
-        for r in ("bg_l", "bg_r", "frame"):
-            x = R[:, IDX[r]]
-            if np.ptp(x) > 0:
-                if use_pos:
-                    refs.append(dsp.bandpass(dsp.pos(x, fs, cfg.proj_win_s), fs, lo, hi))
-                if use_green:
-                    refs.append(dsp.bandpass(dsp.normalise_ref(x)[:, 1], fs, lo, hi))
-    if "bg_chrom" in cfg.regress:
-        for r in ("bg_l", "bg_r", "frame"):
-            x = R[:, IDX[r]]
-            if np.ptp(x) > 0:
-                refs.append(dsp.bandpass(dsp.chrom(x, fs, cfg.proj_win_s), fs, lo, hi))
-    if "motion" in cfg.regress or "motion_d" in cfg.regress:
-        scale = np.nanmedian(Mo[:, 2]) + 1e-9
-        mo = np.column_stack([Mo[:, 0] / scale, Mo[:, 1] / scale, Mo[:, 2] / scale, Mo[:, 3]])
-        for k in range(4):
-            mk = mo[:, k] - mo[:, k].mean()
-            if "motion" in cfg.regress:
-                refs.append(dsp.bandpass(mk, fs, lo, hi))
-            if "motion_d" in cfg.regress:
-                refs.append(dsp.bandpass(np.gradient(mk) * fs, fs, lo, hi))
-    if "skin_luma" in cfg.regress:                         # per-ROI brightness steps (exposure / shading)
-        x = R[:, IDX["skin"]].mean(1)
-        refs.append(dsp.bandpass(x / x.mean() - 1, fs, lo, hi))
-    if info.get("codec_refs") is not None:                   # codec frame-type pumping (C5)
-        for k in range(info["codec_refs"].shape[1]):
-            refs.append(dsp.bandpass(info["codec_refs"][:, k], fs, lo, hi))
-    Mref = np.column_stack(refs) if refs else None
+    def build_refs(lo, hi):
+        refs = []
+        for tag, use_pos, use_green in (("bg", True, True), ("bg_pos", True, False), ("bg_green", False, True)):
+            if tag not in cfg.regress:
+                continue
+            for r in ("bg_l", "bg_r", "frame"):
+                x = R[:, IDX[r]]
+                if np.ptp(x) > 0:
+                    if use_pos:
+                        refs.append(dsp.bandpass(dsp.pos(x, fs, cfg.proj_win_s), fs, lo, hi))
+                    if use_green:
+                        refs.append(dsp.bandpass(dsp.normalise_ref(x)[:, 1], fs, lo, hi))
+        if "bg_chrom" in cfg.regress:
+            for r in ("bg_l", "bg_r", "frame"):
+                x = R[:, IDX[r]]
+                if np.ptp(x) > 0:
+                    refs.append(dsp.bandpass(dsp.chrom(x, fs, cfg.proj_win_s), fs, lo, hi))
+        if "motion" in cfg.regress or "motion_d" in cfg.regress:
+            scale = np.nanmedian(Mo[:, 2]) + 1e-9
+            mo = np.column_stack([Mo[:, 0] / scale, Mo[:, 1] / scale, Mo[:, 2] / scale, Mo[:, 3]])
+            for k in range(4):
+                mk = mo[:, k] - mo[:, k].mean()
+                if "motion" in cfg.regress:
+                    refs.append(dsp.bandpass(mk, fs, lo, hi))
+                if "motion_d" in cfg.regress:
+                    refs.append(dsp.bandpass(np.gradient(mk) * fs, fs, lo, hi))
+        if "skin_luma" in cfg.regress:                         # per-ROI brightness steps (exposure / shading)
+            x = R[:, IDX["skin"]].mean(1)
+            refs.append(dsp.bandpass(x / x.mean() - 1, fs, lo, hi))
+        if info.get("codec_refs") is not None:                   # codec frame-type pumping (C5)
+            for k in range(info["codec_refs"].shape[1]):
+                refs.append(dsp.bandpass(info["codec_refs"][:, k], fs, lo, hi))
+        return np.column_stack(refs) if refs else None
 
+    Mref = build_refs(lo, hi)
+
+    harm = None
+    if cfg.harmonic_weight > 0:                           # 2nd-harmonic evidence from a wide-band copy
+        hi_w = min(2 * hi + 0.2, 0.45 * fs)
+        r0 = "skin" if "skin" in rois else rois[0]
+        harm = dict(refs=build_refs(lo, hi_w), hi=hi_w,
+                    bvp={m: dsp.bandpass(PROJ[m](R[:, IDX[r0]], fs, cfg.proj_win_s), fs, lo, hi_w)
+                         for m in cfg.methods},
+                    grid2=2 * grid, ok=(2 * grid) / 60.0 <= hi_w)
     T = len(starts)
     E = np.zeros((T, len(grid)))
     wpeak = np.zeros(T)
@@ -224,6 +245,7 @@ def estimate(tr: dict, cfg: BackEndConfig, keep_bvp: bool = True) -> HRResult | 
             spec[(m, r)] = p
             snrs[(m, r)] = dsp.snr_db(grid, p, grid[np.argmax(p)], fs)
         acc = np.zeros(len(grid))
+        geo = cfg.fusion == "geo"
         for m, mw in zip(cfg.methods, cfg.method_weights):
             z = np.array([snrs[(m, r)] for r in rois]) / cfg.roi_softmax_db
             w = np.exp(z - z.max())
@@ -234,7 +256,25 @@ def estimate(tr: dict, cfg: BackEndConfig, keep_bvp: bool = True) -> HRResult | 
                     w = w * (1 - cfg.skin_floor) / max(1 - w[k], 1e-9)
                     w[k] = cfg.skin_floor
             for r, wr in zip(rois, w):
-                acc += mw * wr * spec[(m, r)]
+                if geo:                                     # weighted geometric mean of normalised spectra
+                    q = spec[(m, r)] / (spec[(m, r)].sum() + 1e-30)
+                    acc += mw * wr * np.log(q + 1e-3 / len(grid))
+                else:
+                    acc += mw * wr * spec[(m, r)]
+        if geo:
+            acc = np.exp(acc - acc.max())
+        if harm is not None:                                # add the 2nd-harmonic power at 2f (normalised)
+            Mh = harm["refs"][sl] if harm["refs"] is not None else None
+            h2 = np.zeros(len(grid))
+            for m, mw in zip(cfg.methods, cfg.method_weights):
+                xh = dsp.regress_out(harm["bvp"][m][sl], Mh, cfg.regress_ridge)
+                ph = dsp.window_spectrum(xh, fs, harm["grid2"])
+                h2 += mw * ph / (ph.sum() + 1e-30)
+            # multiplicative: a candidate needs power at f AND at 2f (an additive term lets f/2 collect the
+            # true pulse peak as its "harmonic" and jump to the sub-harmonic)
+            h2 = h2 / (h2[harm["ok"]].mean() if harm["ok"].any() else 1.0)
+            h2 = np.where(harm["ok"], h2, 1.0)                # no evidence above Nyquist: neutral
+            acc = acc / (acc.sum() + 1e-30) * (h2 + 1e-3) ** cfg.harmonic_weight
         if cfg.coherence and len(sub) >= 2:                 # in-phase cross-spectral fusion (Architecture C)
             Xs = []
             for r in sub:
@@ -266,7 +306,8 @@ def estimate(tr: dict, cfg: BackEndConfig, keep_bvp: bool = True) -> HRResult | 
     Eu = E[use]
     logprior = -0.5 * ((grid - cfg.prior_mu) / cfg.prior_sd) ** 2
     mean_raw = Eu.mean(0)
-    clip_raw = float(grid[np.argmax(mean_raw)])
+    mode = cfg.clip_estimator if cfg.clip_estimator in CLIP_MODES else "posterior"
+    clip_raw = clip_from_spectra(Eu, grid, cfg.prior_mu, cfg.prior_sd, 0.0, mode, cfg.track_sigma_bpm, cfg.track_jump)
     post = Eu * np.exp(cfg.prior_gamma * (logprior - logprior.max()))
     post /= post.sum(1, keepdims=True)
     mean_post = post.mean(0)
@@ -275,6 +316,8 @@ def estimate(tr: dict, cfg: BackEndConfig, keep_bvp: bool = True) -> HRResult | 
         clip = float(np.median(track))
     elif cfg.clip_estimator == "first10":
         clip = float(np.median(track[: max(1, int(round(10 / cfg.hop_s)) - int(round(cfg.win_s / 2)))]))
+    elif cfg.clip_estimator == "geo_time":
+        clip = clip_from_spectra(Eu, grid, cfg.prior_mu, cfg.prior_sd, cfg.prior_gamma, "geo_time")
     elif cfg.clip_estimator == "last10":
         clip = float(np.median(track[-max(1, int(round(10 / cfg.hop_s)) - int(round(cfg.win_s / 2))):]))
     else:

@@ -15,7 +15,7 @@ import numpy as np
 
 from .config import BackEndConfig, Config, REPO
 from .extract import extract
-from .hr import HRResult, clip_from_spectra, estimate
+from .hr import CLIP_MODES, HRResult, clip_from_spectra, estimate
 from .quality import Calibrator
 
 FROZEN = REPO / "config" / "round1_frozen.json"
@@ -42,7 +42,10 @@ def finalise(res: HRResult | None, cfg: Config, cal: Calibrator | None, gmax: fl
     if cal is not None:
         res.confidence = float(cal.predict(res.features)[0])
         gamma = gmax * (1.0 - res.confidence)
-        res.clip_hr = clip_from_spectra(res.window_spectra, res.grid, cfg.back.prior_mu, cfg.back.prior_sd, gamma)
+        b = cfg.back
+        mode = b.clip_estimator if b.clip_estimator in CLIP_MODES else "posterior"
+        res.clip_hr = clip_from_spectra(res.window_spectra, res.grid, b.prior_mu, b.prior_sd, gamma, mode,
+                                        b.track_sigma_bpm, b.track_jump)
         res.features["prior_gamma_used"] = gamma
         if res.confidence < 0.5:
             res.flags.append("LOW_CONF")

@@ -49,6 +49,11 @@ class BackEndConfig:
     track_sigma_bpm: float = 3.0       # Viterbi transition SD per 1 s step
     track_jump: float = 1e-3           # uniform floor so the tracker can re-lock
     clip_estimator: str = "posterior"  # "posterior" | "track_median" | "first10" | "last10"
+    # peak selection (label-free; defaults reproduce the frozen behaviour)
+    fusion: str = "sum"                # "sum" (weighted mean of spectra) | "geo" (weighted geometric mean:
+                                       # a peak must be present in most ROIs/methods to win)
+    harmonic_weight: float = 0.0       # credit a candidate rate f with its 2nd-harmonic power at 2f
+                                       # (wide-band spectrum, only below Nyquist); 0 = off
 
 
 @dataclass
