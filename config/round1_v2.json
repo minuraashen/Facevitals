@@ -1,0 +1,43 @@
+{
+  "note": "Frozen on the train split of the organizer data (SRMC_N + SRMC_AB) by tools/freeze_round1.py. Do not edit by hand.",
+  "backend": {
+    "win_s": 8.0,
+    "skin_floor": 0.7,
+    "regress_ridge": 0.05,
+    "band_lo_hz": 0.5,
+    "band_hi_hz": 3.3,
+    "gop_comb": "off",
+    "fusion": "geo",
+    "clip_estimator": "track_median",
+    "prior_mu": 86.65126050420169,
+    "prior_sd": 15.519153080257817,
+    "prior_gamma": 0.0
+  },
+  "gating": {
+    "gamma_max": 0.75
+  },
+  "calibrator": {
+    "mean": [
+      0.17017181832624428
+    ],
+    "std": [
+      0.05087146451402446
+    ],
+    "w": [
+      0.6692149389154195
+    ],
+    "b": 0.40825968516805394,
+    "features": [
+      "peak_mass_raw"
+    ],
+    "tol_bpm": 10.0
+  },
+  "trained_on": {
+    "videos": 238,
+    "groups": 161,
+    "videos_per_group": {
+      "AB": 80,
+      "N": 158
+    }
+  }
+}
