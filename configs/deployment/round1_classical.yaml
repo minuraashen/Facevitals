@@ -1,7 +1,7 @@
 # Round 1 classical HR pipeline: starting configuration.
 # Values are initial design choices from docs/PROJECT_PLAN.md, NOT tuned or measured.
 # Any change used in a reported result must be versioned (bump config_version).
-config_version: "r1-classical-0.5"   # 0.5: first HR baseline (D23); 0.4: ROI extraction (D21) + signal buffer (D22); 0.3: landmarks (D20); 0.2: detector + tracker (D18, D19)
+config_version: "r1-classical-0.8"   # 0.8: POS quality gate on CHROM/POS agreement (D30); 0.7: smoothness-priors detrend 0.5 Hz (D25), periodogram kept (D26); 0.6: 10 s window (D24); 0.5: first HR baseline (D23); 0.4: ROI extraction (D21) + signal buffer (D22); 0.3: landmarks (D20); 0.2: detector + tracker (D18, D19)
 
 acquisition:
   expected_color_order: RGB          # OpenCV sources must convert via Frame.from_bgr
@@ -33,8 +33,8 @@ roi:
   dark_max: 5                      # pixels with any channel <= dark_max are excluded
   bright_min: 250                  # pixels with any channel >= bright_min (saturated) are excluded
 
-buffer:                            # D22; window, gap and fill values are provisional (chosen by HR error)
-  observation_window_s: 20           # compare 10 / 20 / 30 s; READY only once one full window is collected
+buffer:                            # D22; window chosen in D24; gap and fill values still provisional
+  observation_window_s: 10           # D24 (10/15/20/30 s compared); READY only once one full window is collected
   max_gap_s: 0.5                     # compare 0.25 / 0.5 / 1.0: no frame for longer -> full reset; one ROI hole longer -> that ROI restarts
   max_fill_frac: 0.1                 # compare 0 / 0.05 / 0.1 / 0.2: short interior holes bridged (flagged) up to this fraction
   reset_on_target_change: true       # also on new target epoch, no target, timestamps going backwards
@@ -45,16 +45,28 @@ buffer:                            # D22; window, gap and fill values are provis
 rppg:
   methods: [green, pos, chrom]       # ICA follows after these are evaluated
   pos_window_s: 1.6                  # Wang et al. 2017 (l = 32 at 20 fps)
+  detrend: smoothness_priors         # D25: none | linear | smoothness_priors (Tarvainen 2002)
+  detrend_cutoff_hz: 0.5             # smoothness priors: lambda derived from this cut-off at the actual fs
+  bandpass_order: 2                  # D28: 2 kept (4 and 6 compared; zero-phase Butterworth, 0.7-3 Hz)
 
 hr:
   band_hz: [0.7, 3.0]                # 42-180 bpm, official document
   update_interval_s: 1.0
-  spectral_method: periodogram       # Hann periodogram peak (implemented); Welch and peak counting are comparisons
-  roi_combination: median            # D23 first run: median of usable ROIs' HR; best-SNR / SNR-weighted to compare
+  spectral_method: periodogram       # D26: periodogram | welch | peak_count
+  welch_segment_s: 5.0               # Welch: Hann segment length (true resolution ~ 1 / segment)
+  welch_overlap: 0.5                 # Welch: segment overlap fraction
+  roi_combination: median            # D29: median kept (best_snr / snr_weighted / spectrum_mean / single ROI compared)
   clip_estimate: median_of_valid     # evaluation only: one HR per clip = median of the valid 1 s outputs
   output_range_bpm: [40, 180]
 
 quality:
   # Thresholds must be fit on development/validation data only, then frozen.
-  spectral_snr_min: null
-  roi_agreement_min: null
+  # D30 gate: null = off; a number, or a per-method mapping {green: .., pos: .., chrom: ..}.
+  # A NaN feature with an active threshold fails. Features: vitals/quality.py.
+  snr_fund_db: null                  # min
+  peak_dominance_db: null            # min
+  roi_spread_bpm: null               # max
+  method_diff_bpm: {pos: 6.5918}     # max; D30: POS reported only when |CHROM - POS| <= 6.59 bpm (train fit)
+  motion_px: null                    # max
+  filled_frac: null                  # max
+  visibility: null                   # min

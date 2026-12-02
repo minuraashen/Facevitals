@@ -103,7 +103,6 @@ def _cell_value(cell, shared: list[str]) -> str:
         return (inline.text or "") if inline is not None else ""
     return shared[int(v.text)] if cell.get("t") == "s" else v.text
 
-
 def read_consent(xlsx: str | Path) -> dict[int, Consent]:
     """Subject number -> consent, from the first sheet: column A "Subject N",
     B = image consent, C = sharing consent; "X" = yes, "NO" = no, empty = unknown."""

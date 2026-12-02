@@ -35,7 +35,13 @@ from facevitals.contracts import RoiId, Validity
 from facevitals.datasets.records import read_manifest
 from facevitals.datasets.splits import read_splits
 from facevitals.evaluation import clip_estimate, paired_metrics, subject_level
-from facevitals.runtime import FrontendStage, SignalStage, frontend_key, load_config
+from facevitals.runtime import (
+    FrontendStage,
+    SignalStage,
+    apply_overrides,
+    frontend_key,
+    load_config,
+)
 from facevitals.runtime.roi_cache import (
     cache_path,
     load_records,
@@ -58,7 +64,7 @@ def _clips(a) -> list[dict]:
 
 def _frontend_clip(job: tuple) -> dict:
     """Worker: run the frontend on one clip and cache its records. Never raises."""
-    clip_id, video, cfg_path, cache_file = job
+    clip_id, video, cfg, cache_file = job
     import cv2
 
     from facevitals.acquisition import VideoFileSource
@@ -67,7 +73,6 @@ def _frontend_clip(job: tuple) -> dict:
     t0 = time.perf_counter()
     stage = None
     try:
-        cfg = load_config(cfg_path)
         stage = FrontendStage.from_config(cfg)
         records, ms = [], []
         with VideoFileSource(video) as src:
@@ -88,7 +93,7 @@ def _frontend_clip(job: tuple) -> dict:
 
 
 def run_frontend(a, cfg, clips, key) -> list[dict]:
-    todo = [(c["clip_id"], str(a.data_root / c["video_path"]), str(a.config), str(cache_path(a.cache_root, key, c["clip_id"])))
+    todo = [(c["clip_id"], str(a.data_root / c["video_path"]), cfg, str(cache_path(a.cache_root, key, c["clip_id"])))
             for c in clips if not cache_path(a.cache_root, key, c["clip_id"]).is_file()]
     print(f"frontend: {len(clips) - len(todo)} cached, {len(todo)} to run with {a.workers} workers", file=sys.stderr)
     out = []
@@ -112,40 +117,66 @@ def _metric_rows(method: str, level: str, group: str, pred, ref) -> dict:
     return {"method": method, "level": level, "group": group, **paired_metrics(pred, ref, TOL_BPM)}
 
 
-def evaluate(a, cfg, clips, key, out: Path) -> list[dict]:
+def _score_one(job: tuple) -> tuple[dict, list[dict]] | None:
+    """Replay one clip's cached records through ``SignalStage`` -> (per-clip row, per-update rows)."""
+    cache_root, cfg, c, key = job
+    f = cache_path(cache_root, key, c["clip_id"])
+    if not f.is_file():
+        return None
     methods = list(cfg["rppg"]["methods"])
-    per_clip, upd_rows = [], []
-    for c in clips:
-        f = cache_path(a.cache_root, key, c["clip_id"])
-        if not f.is_file():
-            continue
-        records, _ = load_records(f)
-        stage = SignalStage.from_config(cfg)
-        values = {m: [] for m in methods}
-        ready = 0
-        for u in stage.replay(records):
-            ready += u.buffer_state == "ready"
-            for m in methods:
-                res = u.results[m]
-                values[m].append(res.value)
-                row = {"clip_id": c["clip_id"], "t_s": round(u.output_timestamp_s, 3), "method": m,
-                       "validity": res.validity.value, "hr_bpm": res.value, "buffer": u.buffer_state,
-                       "fps": round(u.effective_fps, 3), "dropped": u.dropped_frames}
-                for r in u.per_roi.get(m, ()):
-                    row |= {f"{r.roi}_bpm": r.bpm, f"{r.roi}_snr_db": r.snr_db, f"{r.roi}_filled": r.filled_frac,
-                            f"{r.roi}_reason": r.reason or ""}
-                upd_rows.append(row)
-        row = {k: c[k] for k in ("clip_id", "subject_id", "group_id", "task", "lighting", "skin_tone")}
-        row |= {"duration_s": c["duration_s"], "ref_hr_bpm": float(c["hr_bpm"]), "updates": len(values[methods[0]]),
-                "ready_updates": ready}
+    records, _ = load_records(f)
+    t_start = records[0].timestamp_s if records else 0.0
+    stage = SignalStage.from_config(cfg)
+    values = {m: [] for m in methods}
+    first_ok = {m: float("nan") for m in methods}
+    ready, upd_rows = 0, []
+    for u in stage.replay(records):
+        ready += u.buffer_state == "ready"
         for m in methods:
-            row[f"hr_{m}"] = clip_estimate(values[m])
-            row[f"n_ok_{m}"] = sum(v is not None for v in values[m])
-        per_clip.append(row)
+            res = u.results[m]
+            values[m].append(res.value)
+            if res.value is not None and np.isnan(first_ok[m]):
+                first_ok[m] = u.output_timestamp_s - t_start
+            row = {"clip_id": c["clip_id"], "t_s": round(u.output_timestamp_s, 3), "method": m,
+                   "validity": res.validity.value, "hr_bpm": res.value, "buffer": u.buffer_state,
+                   "fps": round(u.effective_fps, 3), "dropped": u.dropped_frames}
+            for r in u.per_roi.get(m, ()):
+                row |= {f"{r.roi}_bpm": r.bpm, f"{r.roi}_snr_db": r.snr_db, f"{r.roi}_filled": r.filled_frac,
+                        f"{r.roi}_reason": r.reason or "", f"{r.roi}_snr_fund_db": r.snr_fund_db,
+                        f"{r.roi}_peak_dom_db": r.peak_dominance_db}
+            row |= {f"q_{k}": v for k, v in u.quality.get(m, {}).items()}
+            row["q_failed"] = ";".join(u.quality_failures.get(m, ()))
+            upd_rows.append(row)
+    row = {k: c[k] for k in ("clip_id", "subject_id", "group_id", "task", "lighting", "skin_tone")}
+    row |= {"duration_s": c["duration_s"], "ref_hr_bpm": float(c["hr_bpm"]), "updates": len(values[methods[0]]),
+            "ready_updates": ready}
+    for m in methods:
+        ok = np.array([v for v in values[m] if v is not None], float)
+        row[f"hr_{m}"] = clip_estimate(values[m])
+        row[f"n_ok_{m}"] = int(ok.size)
+        row[f"first_ok_s_{m}"] = first_ok[m]
+        row[f"spread_{m}"] = float(np.std(ok)) if ok.size > 1 else float("nan")  # stability of 1 s outputs
+    return row, upd_rows
 
-    _write_csv(out / "per_clip.csv", per_clip)
-    _write_csv(out / "updates.csv", upd_rows)
 
+def score_clips(cache_root: Path, cfg: dict, clips: list[dict], key: str,
+                workers: int = 1) -> tuple[list[dict], list[dict]]:
+    """Replay every clip (in clip order; in parallel with ``workers`` > 1, same results)."""
+    jobs = [(cache_root, cfg, c, key) for c in clips]
+    if workers > 1:
+        with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as ex:
+            results = list(ex.map(_score_one, jobs, chunksize=4))
+    else:
+        results = [_score_one(j) for j in jobs]
+    per_clip, upd_rows = [], []
+    for res in results:
+        if res is not None:
+            per_clip.append(res[0])
+            upd_rows.extend(res[1])
+    return per_clip, upd_rows
+
+
+def summarize(per_clip: list[dict], upd_rows: list[dict], methods: list[str]) -> list[dict]:
     metrics = []
     ref = np.array([r["ref_hr_bpm"] for r in per_clip])
     for m in methods:
@@ -161,6 +192,14 @@ def evaluate(a, cfg, clips, key, out: Path) -> list[dict]:
                 metrics.append(_metric_rows(m, "clip", f"{factor}={val}", pred[sel], ref[sel]))
         _, ps, rs = subject_level([r["subject_id"] for r in per_clip], pred, ref)
         metrics.append(_metric_rows(m, "subject", "all", ps, rs))
+    return metrics
+
+
+def evaluate(a, cfg, clips, key, out: Path) -> list[dict]:
+    per_clip, upd_rows = score_clips(a.cache_root, cfg, clips, key, a.workers)
+    _write_csv(out / "per_clip.csv", per_clip)
+    _write_csv(out / "updates.csv", upd_rows)
+    metrics = summarize(per_clip, upd_rows, list(cfg["rppg"]["methods"]))
     _write_csv(out / "metrics.csv", metrics)
     return metrics
 
@@ -188,9 +227,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--workers", type=int, default=5, help="parallel frontend processes (1 = serial)")
     p.add_argument("--limit", type=int, help="first N clips only (quick check)")
     p.add_argument("--clips", nargs="*", help="only these clip IDs")
+    p.add_argument("--set", dest="overrides", action="append", default=[], metavar="KEY=VALUE",
+                   help="override a config value for this run, e.g. buffer.observation_window_s=10 (repeatable)")
     a = p.parse_args(argv)
 
-    cfg = load_config(a.config)
+    cfg = apply_overrides(load_config(a.config), a.overrides)
     key, desc = frontend_key(cfg)
     write_key_description(a.cache_root, key, desc)
     clips = _clips(a)
@@ -202,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     metrics = evaluate(a, cfg, clips, key, out)
     errors = [r for r in fe if r["error"]]
     meta = {"run_id": out.name, "args": {k: str(v) for k, v in vars(a).items()},
-            "config_version": cfg.get("config_version"), "config": cfg, "frontend_key": key,
+            "config_version": cfg.get("config_version"), "overrides": a.overrides, "config": cfg, "frontend_key": key,
             "n_clips": len(clips), "frontend_errors": errors,
             "data": {"manifest_sha256": _sha256(a.manifest), "splits_sha256": _sha256(a.splits)},
             "software": {"python": platform.python_version(), "numpy": np.__version__, "platform": platform.platform(),

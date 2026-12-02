@@ -16,7 +16,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-__all__ = ["clip_estimate", "paired_metrics", "subject_level"]
+__all__ = ["bootstrap_ci", "bootstrap_diff_ci", "clip_estimate", "paired_metrics", "subject_level"]
 
 
 def paired_metrics(pred: Sequence[float], ref: Sequence[float], tol_bpm: float = 5.0) -> dict[str, float]:
@@ -73,3 +73,49 @@ def subject_level(subjects: Sequence[str], pred: Sequence[float], ref: Sequence[
         rs.append(float(r[use].mean()))
         ps.append(float(p[ok].mean()) if ok.any() else float("nan"))
     return ids, np.array(ps), np.array(rs)
+
+
+def _resample_indices(subjects: Sequence[str], n_boot: int, seed: int):
+    """Yield clip index arrays, one per bootstrap replicate, resampling subjects with replacement."""
+    s = np.asarray(subjects)
+    ids = sorted(set(s.tolist()))
+    groups = [np.flatnonzero(s == sid) for sid in ids]
+    rng = np.random.default_rng(seed)
+    for _ in range(n_boot):
+        pick = rng.integers(0, len(groups), len(groups))
+        yield np.concatenate([groups[i] for i in pick])
+
+
+def bootstrap_ci(subjects: Sequence[str], pred: Sequence[float], ref: Sequence[float], metric: str = "acc_5bpm_pct",
+                 n_boot: int = 2000, seed: int = 2027, alpha: float = 0.05) -> tuple[float, float]:
+    """Percentile CI of ``metric`` (a ``paired_metrics`` key) with subjects as the resampling unit,
+    so several clips of one subject never count as independent evidence."""
+    p, r = np.asarray(pred, float), np.asarray(ref, float)
+    vals = [paired_metrics(p[i], r[i])[metric] for i in _resample_indices(subjects, n_boot, seed)]
+    vals = np.asarray(vals, float)
+    vals = vals[np.isfinite(vals)]
+    if not vals.size:
+        return float("nan"), float("nan")
+    return float(np.quantile(vals, alpha / 2)), float(np.quantile(vals, 1 - alpha / 2))
+
+
+def bootstrap_diff_ci(subjects: Sequence[str], pred_a: Sequence[float], pred_b: Sequence[float], ref: Sequence[float],
+                      metric: str = "acc_5bpm_pct", n_boot: int = 2000, seed: int = 2027,
+                      alpha: float = 0.05) -> tuple[float, float, float]:
+    """Paired difference ``metric(a) - metric(b)`` on the same clips, with its subject-bootstrap CI.
+
+    Only clips where both a and b have a prediction are used (the common-clip comparison).
+    A CI that contains 0 means the data do not show a difference.
+    """
+    a, b, r = (np.asarray(x, float) for x in (pred_a, pred_b, ref))
+    both = np.isfinite(a) & np.isfinite(b)
+    s = np.asarray(subjects)[both]
+    a, b, r = a[both], b[both], r[both]
+    if not a.size:
+        return float("nan"), float("nan"), float("nan")
+    point = paired_metrics(a, r)[metric] - paired_metrics(b, r)[metric]
+    diffs = np.asarray([paired_metrics(a[i], r[i])[metric] - paired_metrics(b[i], r[i])[metric]
+                        for i in _resample_indices(s, n_boot, seed)], float)
+    diffs = diffs[np.isfinite(diffs)]
+    lo, hi = np.quantile(diffs, [alpha / 2, 1 - alpha / 2]) if diffs.size else (np.nan, np.nan)
+    return float(point), float(lo), float(hi)

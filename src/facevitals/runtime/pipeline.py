@@ -12,6 +12,7 @@ and replayed runs go through the same ``SignalStage`` code, so they give identic
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from collections.abc import Iterable, Iterator, Mapping
@@ -32,7 +33,7 @@ from facevitals.vision.tracking import create_tracker
 from facevitals.vitals import HrEstimator, HrUpdate
 
 __all__ = ["FRONTEND_CODE_VERSION", "FrameRecord", "FrontendStage", "HrPipeline", "SignalStage",
-           "frontend_key", "load_config"]
+           "apply_overrides", "frontend_key", "load_config"]
 
 # Bump when frontend code changes the numbers it produces (invalidates ROI caches).
 FRONTEND_CODE_VERSION = "frontend-1"
@@ -41,6 +42,28 @@ DEFAULT_CONFIG = Path("configs/deployment/round1_classical.yaml")
 
 def load_config(path: str | Path = DEFAULT_CONFIG) -> dict:
     return yaml.safe_load(Path(path).read_text())
+
+
+def apply_overrides(cfg: dict, overrides: Iterable[str]) -> dict:
+    """Return a copy of ``cfg`` with ``section.key=value`` overrides (value parsed as YAML).
+
+    Only existing keys can be overridden, so a typo fails loudly instead of being ignored.
+    """
+    out = copy.deepcopy(cfg)
+    for item in overrides:
+        path, sep, raw = item.partition("=")
+        if not sep or not path:
+            raise ValueError(f"override {item!r} must look like section.key=value")
+        keys = path.split(".")
+        node = out
+        for k in keys[:-1]:
+            if not isinstance(node.get(k), dict):
+                raise KeyError(f"override {item!r}: no config section {k!r}")
+            node = node[k]
+        if keys[-1] not in node:
+            raise KeyError(f"override {item!r}: no config key {path!r}")
+        node[keys[-1]] = yaml.safe_load(raw)
+    return out
 
 
 @dataclass(frozen=True)

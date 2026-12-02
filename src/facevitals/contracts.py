@@ -13,24 +13,25 @@ Design rules enforced here (see AGENTS.md and docs/PROJECT_PLAN.md section 3):
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 import numpy as np
 
 __all__ = [
-    "RoiId",
     "ROI_ORDER",
-    "Frame",
+    "ContractError",
     "FaceTrack",
+    "Frame",
+    "RoiId",
     "RoiObservation",
     "SignalWindow",
-    "WaveformCandidate",
-    "VitalParameter",
     "Validity",
+    "VitalParameter",
     "VitalResult",
-    "ContractError",
+    "WaveformCandidate",
 ]
 
 
@@ -59,6 +60,32 @@ class RoiId(str, Enum):
     FOREHEAD = "forehead"
     LEFT_CHEEK = "left_cheek"
     RIGHT_CHEEK = "right_cheek"
+    # Experiment 2 (spatial extraction) candidates; not part of ROI_ORDER / the default config.
+    GLABELLA = "glabella"
+    NASAL_DORSUM = "nasal_dorsum"
+    SKIN_POOLED = "skin_pooled"      # derived: pixel-weighted pool of forehead + both cheeks
+    PATCH_POOLED = "patch_pooled"    # derived: pixel-weighted pool of all patches
+    PATCH_00 = "patch_00"
+    PATCH_01 = "patch_01"
+    PATCH_02 = "patch_02"
+    PATCH_03 = "patch_03"
+    PATCH_04 = "patch_04"
+    PATCH_05 = "patch_05"
+    PATCH_06 = "patch_06"
+    PATCH_07 = "patch_07"
+    PATCH_08 = "patch_08"
+    PATCH_09 = "patch_09"
+    PATCH_10 = "patch_10"
+    PATCH_11 = "patch_11"
+    PATCH_12 = "patch_12"
+    PATCH_13 = "patch_13"
+    PATCH_14 = "patch_14"
+    PATCH_15 = "patch_15"
+    PATCH_16 = "patch_16"
+    PATCH_17 = "patch_17"
+    PATCH_18 = "patch_18"
+    PATCH_19 = "patch_19"
+    PATCH_20 = "patch_20"
 
 
 ROI_ORDER: tuple[RoiId, ...] = (RoiId.FOREHEAD, RoiId.LEFT_CHEEK, RoiId.RIGHT_CHEEK)
@@ -96,7 +123,7 @@ class Frame:
         sequence_id: int,
         source_id: str,
         metadata: Mapping[str, Any] | None = None,
-    ) -> "Frame":
+    ) -> Frame:
         """Build a frame from an OpenCV-style BGR image (explicit channel reorder)."""
         if not isinstance(bgr, np.ndarray) or bgr.ndim != 3 or bgr.shape[2] != 3:
             raise ContractError("BGR input must be HxWx3")
@@ -252,7 +279,7 @@ class SignalWindow:
         object.__setattr__(self, "valid", _readonly(valid))
 
     @classmethod
-    def from_observations(cls, observations: Sequence[RoiObservation]) -> "SignalWindow":
+    def from_observations(cls, observations: Sequence[RoiObservation]) -> SignalWindow:
         """Stack observations. Raises if targets or ROI layouts differ (no target switching)."""
         if not observations:
             raise ContractError("cannot build a window from zero observations")

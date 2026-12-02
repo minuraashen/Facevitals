@@ -1,0 +1,78 @@
+# Round 1 classical HR pipeline, V4 variant (D38): identical to round1_classical.yaml
+# (r1-classical-0.8) except the roi section: one pooled ROI = the 21 face-frame patches
+# (vision/landmarks.patch_template), exact pixel-weighted pool, valid only when every patch is
+# valid. Selected candidate for the final evaluation: the reported HR is the CHROM output
+# ("V4-CHROM"). round1_classical.yaml stays the deployment fallback (R0-CHROM). No automatic
+# switching between the two. Frozen: any change needs development revalidation and a new
+# config_version.
+config_version: "r1-classical-v4-1.0"   # D38: V4 pooled patches on r1-classical-0.8 (history: round1_classical.yaml)
+
+acquisition:
+  expected_color_order: RGB          # OpenCV sources must convert via Frame.from_bgr
+  baseline_min_fps: 30               # official Task 1 baseline
+  constrained_fps: 10                # official C5
+  min_supported_fps: 6.0             # Nyquist floor for 3 Hz (official document); below -> unsupported_sampling
+
+vision:
+  detector_input_max_side: 320       # detection at reduced resolution, mapped back to native
+  detector: mediapipe                # D18 (provisional): mediapipe | yunet
+  detect_every_n_frames: 1           # >1 only with the klt tracker (flow boxes between detections)
+  tracker: kalman                    # kalman (A) | iou (B) | klt (C); comparison pending
+  tracker_iou_threshold: 0.3         # minimum IoU to match a detection to a track
+  tracker_min_hits: 3                # consecutive matches before a track is confirmed
+  tracker_max_missed_s: 1.0          # delete a track after this long without a detection
+  target_designation: largest_central_at_start   # C3: automatic; operator_select overrides
+  designation_window_s: 1.0          # faces must be tracked this long before the first lock
+  reacquire_window_s: 2.0            # after loss: re-lock only on a single new face in the gate
+  reacquire_gate_iou: 0.3            # gate around the last target box (or centre within 0.5 x width)
+  redesignate_after_loss: false      # never auto-pick another face after a permanent loss
+  landmark_model: mediapipe        # mediapipe (A, 478) | keypoints (C); dlib (B) comparison only (licence)
+  landmark_crop_margin: {left: 0.35, top: 0.25, right: 0.25, bottom: 0.2}   # margin scan p99 (D20)
+  landmark_crop_max_side: 320      # crop long side given to the landmark model (px)
+
+roi:
+  ids: [patch_pooled]              # D38: one pooled ROI (V4); R0 uses forehead + cheeks
+  pools:
+    patch_pooled: [patch_00, patch_01, patch_02, patch_03, patch_04, patch_05, patch_06, patch_07, patch_08, patch_09, patch_10, patch_11, patch_12, patch_13, patch_14, patch_15, patch_16, patch_17, patch_18, patch_19, patch_20]
+  min_valid_pixels: 50             # per patch; a patch below this makes the pooled ROI invalid
+  min_visibility: 0.5              # per patch (fraction of the polygon inside the frame)
+  dark_max: 5                      # pixels with any channel <= dark_max are excluded
+  bright_min: 250                  # pixels with any channel >= bright_min (saturated) are excluded
+
+buffer:                            # D22; window chosen in D24; gap and fill values still provisional
+  observation_window_s: 10           # D24 (10/15/20/30 s compared); READY only once one full window is collected
+  max_gap_s: 0.5                     # compare 0.25 / 0.5 / 1.0: no frame for longer -> full reset; one ROI hole longer -> that ROI restarts
+  max_fill_frac: 0.1                 # compare 0 / 0.05 / 0.1 / 0.2: short interior holes bridged (flagged) up to this fraction
+  reset_on_target_change: true       # also on new target epoch, no target, timestamps going backwards
+  max_fps: 60                        # sizes the preallocated ring (window x max_fps); higher fps -> unsupported_sampling
+  min_fps: 6                         # official minimum sampling rate; lower -> unsupported_sampling
+  drop_factor: 1.5                   # interval > 1.5 x median counts as a dropped frame
+
+rppg:
+  methods: [green, pos, chrom]       # ICA follows after these are evaluated
+  pos_window_s: 1.6                  # Wang et al. 2017 (l = 32 at 20 fps)
+  detrend: smoothness_priors         # D25: none | linear | smoothness_priors (Tarvainen 2002)
+  detrend_cutoff_hz: 0.5             # smoothness priors: lambda derived from this cut-off at the actual fs
+  bandpass_order: 2                  # D28: 2 kept (4 and 6 compared; zero-phase Butterworth, 0.7-3 Hz)
+
+hr:
+  band_hz: [0.7, 3.0]                # 42-180 bpm, official document
+  update_interval_s: 1.0
+  spectral_method: periodogram       # D26: periodogram | welch | peak_count
+  welch_segment_s: 5.0               # Welch: Hann segment length (true resolution ~ 1 / segment)
+  welch_overlap: 0.5                 # Welch: segment overlap fraction
+  roi_combination: median            # D29: median kept (best_snr / snr_weighted / spectrum_mean / single ROI compared)
+  clip_estimate: median_of_valid     # evaluation only: one HR per clip = median of the valid 1 s outputs
+  output_range_bpm: [40, 180]
+
+quality:
+  # Thresholds must be fit on development/validation data only, then frozen.
+  # D30 gate: null = off; a number, or a per-method mapping {green: .., pos: .., chrom: ..}.
+  # A NaN feature with an active threshold fails. Features: vitals/quality.py.
+  snr_fund_db: null                  # min
+  peak_dominance_db: null            # min
+  roi_spread_bpm: null               # max
+  method_diff_bpm: {pos: 6.5918}     # max; D30: POS reported only when |CHROM - POS| <= 6.59 bpm (train fit)
+  motion_px: null                    # max
+  filled_frac: null                  # max
+  visibility: null                   # min

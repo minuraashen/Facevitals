@@ -43,7 +43,7 @@ Local, Git-ignored copy at `datasets/raw/FaceVitals/`. It has two parts, Normal 
 
 - There is one reading per clip: `PR` (pulse rate, the HR reference), `SpO2`, `BP-SYS`, `BP-DIA`, temperature. Static fields are gender, age, skin tone (Dark / Medium Fair / Fair), height, weight, protocol and ward.
 - **There is no time series.** HR evaluation is therefore per-video (mean HR over the clip). A synchronized `reference_signal.csv` for the official export cannot be built from these sheets.
-- PR ranges from 40 to 142 bpm. Mean PR rises with task: Resting 84, Task1 88, Task2 91, Task3 100. `PROTOCOL` says "Walking" for the untagged Task1 clips (S_N1, 4, 5, 6, 12; S_AB27, S_AB37). For all other clips it repeats the task name, so the meaning of Task1/2/3 is still unconfirmed.
+- PR ranges from 40 to 142 bpm. Mean PR rises with task: Resting 84, Task1 88, Task2 91, Task3 100. `PROTOCOL` says "Walking" for the untagged Task1 clips (S_N1, 4, 5, 6, 12; S_AB27, S_AB37). For all other clips it repeats the task name. **Task meaning (team information, 2026-12-01):** Task1 = walking, Task2 = climbing stairs, Task3 = push-ups. The videos were recorded **immediately after** the exercise, so subjects are not seen exercising, and HR is likely falling (recovering) during task clips. **The GT PR is most likely an average value; not confirmed** (interval and timing relative to the video unknown).
 - The Abnormal sheet has no header on the gender column, calls the temperature column `TEM(F)`, and has five unnamed extra columns. A few rows hold numbers or text in those columns, and their meaning is unknown.
 - The data includes children (S_N62, S_N103, S_AB22) and ward patients (ICU, HDU, general wards).
 
@@ -66,7 +66,14 @@ Local, Git-ignored copy at `datasets/raw/FaceVitals/`. It has two parts, Normal 
 
 Other notes: nine rows have a pulse pressure under 25 mmHg (possibly real). Ward labels are spelled inconsistently. Ten names appear under more than one ID; apart from the pairs in rule 6, ages differ widely, so these look like common names.
 
-Open questions sent to the organizer: issues 1–3, 6–8 and 10; the meaning of Task1/2/3; the lux values for Bright/Med/Dim; the unnamed Abnormal columns; whether a PR time series exists; and the data-collection protocol (IEC/23/FEB/177/08).
+Open questions sent to the organizer: issues 1–3, 6–8 and 10; the lux values for Bright/Med/Dim; the unnamed Abnormal columns; whether a PR time series exists; and the data-collection protocol (IEC/23/FEB/177/08). (The meaning of Task1/2/3 is answered above.)
+
+Further questions (2026-12-01), prompted by the HR diagnostic (`docs/ROUND1_WORKPLAN.md`: the same pipeline reaches MAE ~2 bpm on UBFC but ~12.5 on SRMC, no better than always predicting 84 bpm, and Resting clips fail as much as task clips):
+
+- **Reference:** the PR device and whether it was worn during recording; whether GT is an average (over which interval, how computed) or a single reading (when, relative to the video); for task clips, the delay between the end of exercise and the video start, and video length; whether the per-second PR series or PPG waveform exists, even for a subset; for Resting clips, the rest time before recording and whether the reading was taken under the same conditions.
+- **Video files:** phone models and camera apps; whether exposure / white balance were locked, and stabilisation, HDR, beauty or night modes used; whether the shared files are camera originals or re-encoded for sharing (they average ~0.15 bits/pixel) and whether originals can be shared; why formats vary (848×480 at 20 fps, 4K portrait, odd sizes).
+- **Conditions:** light sources for Bright/Med/Dim (LED, fluorescent, daylight; lux; flicker); camera-to-face distance; whether subjects were asked to stay still and silent.
+- **Evaluation:** how Round 1 HR is scored (one value per clip or per window; metrics) and how "no estimate / low quality" outputs are counted.
 
 ## AiPEX rPPG biases (inventory 2026-12-01)
 

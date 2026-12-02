@@ -45,7 +45,9 @@ __all__ = [
     "Landmarks",
     "MediaPipeLandmarks",
     "create_landmark_model",
+    "extra_polygons",
     "face_frame",
+    "patch_template",
     "roi_polygons",
 ]
 
@@ -63,6 +65,43 @@ TEMPLATE = {
     "right_cheek": ((-0.86, 0.22), (-0.33, 0.22), (-0.38, 0.72), (-0.78, 0.72)),
     "left_cheek": ((0.33, 0.22), (0.86, 0.22), (0.78, 0.72), (0.38, 0.72)),
 }
+
+
+#: Experiment 2 regions in the same face frame. Eyebrows sit at y = -0.3, eyes at y = 0
+#: (centres x = +-0.5), mouth at y = 1. Glabella: between the eyebrows; nasal dorsum: the nose
+#: bridge between the inner eye corners, above the tip.
+TEMPLATE_EXTRA = {
+    "glabella": ((-0.15, -0.45), (0.15, -0.45), (0.15, -0.12), (-0.15, -0.12)),
+    "nasal_dorsum": ((-0.09, 0.02), (0.09, 0.02), (0.11, 0.42), (-0.11, 0.42)),
+}
+
+
+def _grid(x0, x1, y0, y1, nx, ny):
+    xs, ys = np.linspace(x0, x1, nx + 1), np.linspace(y0, y1, ny + 1)
+    return [((xs[i], ys[j]), (xs[i + 1], ys[j]), (xs[i + 1], ys[j + 1]), (xs[i], ys[j + 1]))
+            for j in range(ny) for i in range(nx)]
+
+
+def patch_template() -> dict[str, tuple]:
+    """21 patches: forehead 3 x 2, each cheek 2 x 3 (inside the cheek template's bounding
+    box, trimmed 0.05 at the slanted lower corners), glabella 1, nasal dorsum upper / lower."""
+    quads = (_grid(-0.55, 0.55, -0.75, -0.52, 3, 2)
+             + _grid(-0.82, -0.36, 0.22, 0.70, 2, 3)
+             + _grid(0.36, 0.82, 0.22, 0.70, 2, 3)
+             + [TEMPLATE_EXTRA["glabella"]]
+             + [((-0.09, 0.02), (0.09, 0.02), (0.10, 0.22), (-0.10, 0.22)),
+                ((-0.10, 0.22), (0.10, 0.22), (0.11, 0.42), (-0.11, 0.42))])
+    return {f"patch_{i:02d}": q for i, q in enumerate(quads)}
+
+
+def extra_polygons(points: np.ndarray, scheme: str) -> dict[str, np.ndarray] | None:
+    """Glabella, nasal dorsum and the 21 patches (native pixels), placed in the face frame of
+    the scheme's eye and mouth anchors (follows translation, scale and roll)."""
+    frame = face_frame(*_anchors(np.asarray(points, float), scheme))
+    if frame is None:
+        return None
+    regions = dict(TEMPLATE_EXTRA) | patch_template()
+    return {k: _from_frame(frame, v) for k, v in regions.items()}
 
 
 @dataclass(frozen=True)

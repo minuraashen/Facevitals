@@ -6,9 +6,10 @@ from facevitals.runtime.pipeline import (
     FrontendStage,
     HrPipeline,
     SignalStage,
+    apply_overrides,
     frontend_key,
     load_config,
 )
 
 __all__ = ["FRONTEND_CODE_VERSION", "FrameRecord", "FrontendStage", "HrPipeline", "SignalStage",
-           "frontend_key", "load_config"]
+           "apply_overrides", "frontend_key", "load_config"]

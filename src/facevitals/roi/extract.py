@@ -14,6 +14,13 @@ Per ROI:
 - valid only if ``valid_pixel_count >= min_valid_pixels`` and ``visibility >= min_visibility``.
   Invalid ROIs carry NaN (contract), never a stale or guessed value.
 
+Pooled ROIs (``pools``: output id -> component region ids, e.g. the 21 face-frame patches of
+D33/D38): exact pixel-weighted pool of the components' unclipped pixels (mean, and SD from the
+pooled second moments); count = sum of component counts; visibility = minimum component
+visibility; valid only when **every** component is valid in that frame (the composition never
+changes from frame to frame). Components are disjoint by the half-open pixel rule, so the pool
+equals the mean over the union of their pixels. Benchmarks use the same ``pool_stats``.
+
 A frame where the target has no landmarks gives an observation with every ROI invalid.
 ``motion_px`` is the target box-centre displacement since the previous observation of the
 same target and epoch (None for the first one, or after a frame without a box).
@@ -28,9 +35,9 @@ import cv2
 import numpy as np
 
 from facevitals.contracts import FaceTrack, Frame, RoiId, RoiObservation
-from facevitals.vision.landmarks import roi_polygons
+from facevitals.vision.landmarks import extra_polygons, roi_polygons
 
-__all__ = ["RoiExtractor", "RoiStats", "polygon_stats"]
+__all__ = ["RoiExtractor", "RoiStats", "polygon_stats", "pool_stats"]
 
 class RoiStats(NamedTuple):
     mean: np.ndarray  # 3, raw RGB, NaN when no pixel counted
@@ -100,13 +107,34 @@ def polygon_stats(rgb: np.ndarray, polygon: np.ndarray, dark_max: int = 5, brigh
     return RoiStats(mean.ravel().astype(float), std.ravel().astype(float), count, inside / total)
 
 
+def pool_stats(mean: np.ndarray, std: np.ndarray, count: np.ndarray, vis: np.ndarray,
+               valid: np.ndarray) -> tuple[np.ndarray, np.ndarray, int, float, bool]:
+    """Pixel-weighted pool of K components (K x 3 mean / std, K counts, visibility, validity).
+
+    Returns (mean, std, count, visibility, valid); mean / std are NaN unless every component is
+    valid and the total count is positive.
+    """
+    c = np.asarray(count, float)
+    total, v = float(c.sum()), float(np.min(vis)) if len(vis) else 0.0
+    if not (len(valid) and np.all(valid) and total > 0):
+        return np.full(3, np.nan), np.full(3, np.nan), int(total), v, False
+    w = c / total
+    m = np.asarray(mean, float)
+    pooled = (w[:, None] * m).sum(0)
+    second = (w[:, None] * (np.asarray(std, float) ** 2 + m**2)).sum(0)
+    return pooled, np.sqrt(np.maximum(second - pooled**2, 0.0)), int(total), v, True
+
+
 class RoiExtractor:
     """Target landmarks -> ``RoiObservation`` (one per frame while a target exists)."""
 
     def __init__(self, roi_ids: Sequence[str | RoiId] = (RoiId.FOREHEAD, RoiId.LEFT_CHEEK, RoiId.RIGHT_CHEEK),
                  min_valid_pixels: int = 50, min_visibility: float = 0.5,
-                 dark_max: int = 5, bright_min: int = 250):
+                 dark_max: int = 5, bright_min: int = 250, pools: Mapping[str, Sequence[str]] | None = None):
         self.roi_ids = tuple(RoiId(r) for r in roi_ids)
+        self.pools = {RoiId(k): tuple(RoiId(c) for c in v) for k, v in (pools or {}).items()}
+        if any(not v for v in self.pools.values()):
+            raise ValueError("a pool needs at least one component")
         if not self.roi_ids or len(set(self.roi_ids)) != len(self.roi_ids):
             raise ValueError("roi_ids must be non-empty and unique")
         if min_valid_pixels < 1 or not 0.0 <= min_visibility <= 1.0 or not 0 <= dark_max < bright_min <= 255:
@@ -114,10 +142,13 @@ class RoiExtractor:
         self.min_valid_pixels, self.min_visibility = int(min_valid_pixels), float(min_visibility)
         self.dark_max, self.bright_min = int(dark_max), int(bright_min)
         self._last: tuple[int, int, np.ndarray] | None = None  # (target_id, epoch, box centre)
+        base = {RoiId.FOREHEAD, RoiId.LEFT_CHEEK, RoiId.RIGHT_CHEEK}
+        needed = [c for r in self.roi_ids for c in self.pools.get(r, (r,))]
+        self._needs_extra = any(r not in base for r in needed)
 
     @classmethod
     def from_config(cls, cfg: Mapping) -> RoiExtractor:
-        keys = ("min_valid_pixels", "min_visibility", "dark_max", "bright_min")
+        keys = ("min_valid_pixels", "min_visibility", "dark_max", "bright_min", "pools")
         return cls(roi_ids=cfg.get("ids", ("forehead", "left_cheek", "right_cheek")),
                    **{k: cfg[k] for k in keys if k in cfg})
 
@@ -129,15 +160,32 @@ class RoiExtractor:
         k = len(self.roi_ids)
         mean, std = np.full((k, 3), np.nan), np.full((k, 3), np.nan)
         count, vis, valid = np.zeros(k, np.int64), np.zeros(k), np.zeros(k, bool)
+        cache: dict[RoiId, tuple] = {}
+
+        def single(rid: RoiId) -> tuple:
+            if rid not in cache:
+                poly = None if polygons is None else polygons.get(rid.value)
+                if poly is None:
+                    cache[rid] = (np.full(3, np.nan), np.full(3, np.nan), 0, 0.0, False)
+                else:
+                    s = polygon_stats(frame.rgb, poly, self.dark_max, self.bright_min)
+                    v = min(1.0, max(0.0, s.visibility))
+                    ok = s.count >= self.min_valid_pixels and s.visibility >= self.min_visibility
+                    cache[rid] = (s.mean if ok else np.full(3, np.nan), s.std if ok else np.full(3, np.nan),
+                                  s.count, v, ok)
+            return cache[rid]
+
         for i, rid in enumerate(self.roi_ids):
-            poly = None if polygons is None else polygons.get(rid.value)
-            if poly is None:
-                continue
-            s = polygon_stats(frame.rgb, poly, self.dark_max, self.bright_min)
-            count[i], vis[i] = s.count, min(1.0, max(0.0, s.visibility))
-            valid[i] = s.count >= self.min_valid_pixels and s.visibility >= self.min_visibility
-            if valid[i]:
-                mean[i], std[i] = s.mean, s.std
+            if rid in self.pools:
+                comps = [single(c) for c in self.pools[rid]]
+                m, sd, n, v, ok = pool_stats(np.array([c[0] for c in comps]), np.array([c[1] for c in comps]),
+                                             np.array([c[2] for c in comps]), np.array([c[3] for c in comps]),
+                                             np.array([c[4] for c in comps]))
+            else:
+                m, sd, n, v, ok = single(rid)
+            count[i], vis[i], valid[i] = n, v, ok
+            if ok:
+                mean[i], std[i] = m, sd
         return RoiObservation(target_id=target_id, timestamp_s=frame.timestamp_s, sequence_id=frame.sequence_id,
                               roi_ids=self.roi_ids, mean_rgb=mean, spatial_std_rgb=std,
                               valid_pixel_count=count, visibility=vis, valid=valid, motion_px=motion_px)
@@ -161,6 +209,9 @@ class RoiExtractor:
             self._last = (target_id, epoch, c)
             if target.landmarks_xy is not None:
                 polygons = roi_polygons(target.landmarks_xy, target.landmark_scheme)
+                if self._needs_extra and polygons is not None:
+                    extra = extra_polygons(target.landmarks_xy, target.landmark_scheme)
+                    polygons = polygons | (extra or {})
         else:
             self._last = None
         return self.extract(frame, target_id, polygons, motion)
