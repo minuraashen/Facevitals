@@ -25,6 +25,7 @@ from facevitals.rppg.classical.chrom import chrom
 from facevitals.rppg.classical.green import green
 from facevitals.rppg.classical.omit import omit
 from facevitals.rppg.classical.pos import pos
+from facevitals.rppg.classical.ssa import green_ssa, green_ssa_select
 from facevitals.signal.detrend import detrend_signal
 from facevitals.signal.filters import HR_BAND_HZ, bandpass
 from facevitals.signal.gaps import check_gaps
@@ -32,7 +33,8 @@ from facevitals.signal.resample import resample_uniform
 
 __all__ = ["METHODS", "extract_waveform"]
 
-METHODS: dict[str, Callable[..., np.ndarray]] = {"green": green, "pos": pos, "chrom": chrom, "omit": omit}
+METHODS: dict[str, Callable[..., np.ndarray]] = {"green": green, "pos": pos, "chrom": chrom, "omit": omit,
+                                                 "green_ssa": green_ssa, "green_ssa_select": green_ssa_select}
 
 
 def extract_waveform(

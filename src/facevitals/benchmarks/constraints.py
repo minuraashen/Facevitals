@@ -142,14 +142,16 @@ def frontend_clip(job: tuple) -> dict:
 
 
 def replay(job: tuple) -> dict | None:
-    cache_file, clip, condition = job
+    """``job`` = (cache_file, clip, condition[, candidates]); candidates default to R0 / V4."""
+    cache_file, clip, condition, *rest = job
+    candidates = rest[0] if rest else CANDIDATES
     if not Path(cache_file).is_file():
         return None
     records, _ = load_records(Path(cache_file))
     out = {"clip_id": clip["clip_id"], "group_id": clip["group_id"], "ref": float(clip["hr_bpm"]),
            "condition": condition}
-    for name, (path, spec) in CANDIDATES.items():
-        stage = SignalStage.from_config(load_config(path))
+    for name, (path, spec, *overrides) in candidates.items():  # optional 3rd element: config overrides
+        stage = SignalStage.from_config(apply_overrides(load_config(path), overrides[0] if overrides else []))
         ch, pg, ready = [], [], 0
         for rec in records:
             u = stage.push(dataclasses.replace(rec, obs=project(rec.obs, spec)))
@@ -202,12 +204,15 @@ def evaluate(per: pd.DataFrame, const: float, n_boot: int, seed: int) -> tuple[p
     return pd.DataFrame(rows), pd.DataFrame(comps)
 
 
-def collect(clips: list[dict], cfg: dict, key: str, cache_root: Path, workers: int
+def collect(clips: list[dict], cfg: dict, key: str, cache_root: Path, workers: int,
+            candidates: dict | None = None, root: Path | None = None, c5_root: Path = C5_ROOT
             ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """C5 encodes, all-region frontend per condition (cached), replay of R0 / V4 -> per-clip rows."""
-    root = DATA_ROOTS["srmc"]
+    """C5 encodes, all-region frontend per condition (cached), replay of the candidates (default
+    R0 / V4) -> per-clip rows. ``root`` defaults to the SRMC raw data."""
+    root = DATA_ROOTS["srmc"] if root is None else root
+    candidates = CANDIDATES if candidates is None else candidates
     # C5 encodes
-    enc_jobs = [(str(root / c["video_path"]), str(C5_ROOT / f"{c['clip_id']}.mp4"), float(c["measured_fps"]))
+    enc_jobs = [(str(root / c["video_path"]), str(c5_root / f"{c['clip_id']}.mp4"), float(c["measured_fps"]))
                 for c in clips]
     with ProcessPoolExecutor(max(1, workers // 2)) as ex:
         enc = pd.DataFrame(list(ex.map(c5_encode, enc_jobs)))
@@ -219,13 +224,13 @@ def collect(clips: list[dict], cfg: dict, key: str, cache_root: Path, workers: i
             cf = cache_path(cache_root, key, cid)
             if cf.is_file():
                 continue
-            video = C5_ROOT / f"{c['clip_id']}.mp4" if cond == "c5" else root / c["video_path"]
+            video = c5_root / f"{c['clip_id']}.mp4" if cond == "c5" else root / c["video_path"]
             jobs.append((cid, str(video), cfg, str(cf), cond))
     print(f"frontend: {len(jobs)} clip-conditions to run", file=sys.stderr)
     with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as ex:
         fe = pd.DataFrame(list(ex.map(frontend_clip, jobs))) if jobs else pd.DataFrame()
     rjobs = [(str(cache_path(cache_root, key, c["clip_id"] if cond == "baseline" else f"{c['clip_id']}@{cond}")),
-              c, cond) for cond in CONDITIONS for c in clips]
+              c, cond, candidates) for cond in CONDITIONS for c in clips]
     with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as ex:
         per = pd.DataFrame([r for r in ex.map(replay, rjobs, chunksize=2) if r is not None])
     return per, enc, fe

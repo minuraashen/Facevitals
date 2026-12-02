@@ -86,6 +86,7 @@ class RoiId(str, Enum):
     PATCH_18 = "patch_18"
     PATCH_19 = "patch_19"
     PATCH_20 = "patch_20"
+    FULL_SKIN = "full_skin"          # D50 research: face oval minus eyes/brows/lips (MediaPipe 478 mask)
 
 
 ROI_ORDER: tuple[RoiId, ...] = (RoiId.FOREHEAD, RoiId.LEFT_CHEEK, RoiId.RIGHT_CHEEK)

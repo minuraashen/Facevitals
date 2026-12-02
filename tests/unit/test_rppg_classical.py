@@ -28,6 +28,11 @@ def synth_rgb(f_hz, fs, duration=20.0, *, timestamps=None, noise=0.05, light=Non
     return t, rgb
 
 
+# GREEN+SSA (D48) keeps only components with a 2:1 harmonic partner; a pure sine has none, so it
+# is excluded from the pure-sine recovery tests (documented limitation, D49; see test_green_ssa.py)
+SINE_METHODS = sorted(m for m in METHODS if not m.startswith("green_ssa"))
+
+
 def window_from(t, rgb, roi_valid=True):
     k = len(ROI_ORDER)
     mean = np.repeat(rgb[:, None, :], k, axis=1)
@@ -47,14 +52,14 @@ def estimate_bpm(method, f_hz, fs, **kw):
 # ---------------------------------------------------------------- frequency recovery
 
 
-@pytest.mark.parametrize("method", sorted(METHODS))
+@pytest.mark.parametrize("method", SINE_METHODS)
 @pytest.mark.parametrize("fs", [30.0, 10.0])
 @pytest.mark.parametrize("f_hz", [0.75, 1.2, 2.0, 2.9])
 def test_recovers_pulse_rate_within_1_bpm(method, fs, f_hz):
     assert estimate_bpm(method, f_hz, fs) == pytest.approx(60.0 * f_hz, abs=BPM_TOL)
 
 
-@pytest.mark.parametrize("method", sorted(METHODS))
+@pytest.mark.parametrize("method", SINE_METHODS)
 def test_recovers_pulse_rate_with_jittered_timestamps(method):
     fs = 30.0
     rng = np.random.default_rng(1)

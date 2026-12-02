@@ -21,6 +21,9 @@ visibility; valid only when **every** component is valid in that frame (the comp
 changes from frame to frame). Components are disjoint by the half-open pixel rule, so the pool
 equals the mean over the union of their pixels. Benchmarks use the same ``pool_stats``.
 
+``full_skin`` (D50 research) is a mask, not a polygon: the MediaPipe 478 face oval minus the
+eye/brow and lip hulls, eroded (``roi/full_skin.py``); invalid for other landmark schemes.
+
 A frame where the target has no landmarks gives an observation with every ROI invalid.
 ``motion_px`` is the target box-centre displacement since the previous observation of the
 same target and epoch (None for the first one, or after a frame without a box).
@@ -37,7 +40,7 @@ import numpy as np
 from facevitals.contracts import FaceTrack, Frame, RoiId, RoiObservation
 from facevitals.vision.landmarks import extra_polygons, roi_polygons
 
-__all__ = ["RoiExtractor", "RoiStats", "polygon_stats", "pool_stats"]
+__all__ = ["RoiExtractor", "RoiStats", "mask_moments", "mask_stats", "polygon_mask", "polygon_stats", "pool_stats"]
 
 class RoiStats(NamedTuple):
     mean: np.ndarray  # 3, raw RGB, NaN when no pixel counted
@@ -87,7 +90,16 @@ def polygon_stats(rgb: np.ndarray, polygon: np.ndarray, dark_max: int = 5, brigh
     bw, bh = x1 - x0 + 1, y1 - y0 + 1
     if bw * bh > 4 * h * w:  # degenerate landmarks far outside the frame
         return RoiStats(_NAN3, _NAN3, 0, 0.0)
-    mask = _rasterise(poly, x0, y0, bw, bh)
+    return mask_stats(rgb, _rasterise(poly, x0, y0, bw, bh), x0, y0, dark_max, bright_min)
+
+
+def mask_stats(rgb: np.ndarray, mask: np.ndarray, x0: int, y0: int, dark_max: int = 5,
+               bright_min: int = 250) -> RoiStats:
+    """Raw RGB mean/std of the unclipped pixels of a region mask (uint8/bool, bh x bw) whose
+    top-left pixel is (x0, y0) in the frame; the mask may extend beyond the frame."""
+    h, w = rgb.shape[:2]
+    bh, bw = mask.shape
+    x1, y1 = x0 + bw - 1, y0 + bh - 1
     total = int(np.count_nonzero(mask))
     if total == 0:
         return RoiStats(_NAN3, _NAN3, 0, 0.0)
@@ -99,12 +111,43 @@ def polygon_stats(rgb: np.ndarray, polygon: np.ndarray, dark_max: int = 5, brigh
     inside = int(np.count_nonzero(m))
     crop = rgb[fy0:fy1, fx0:fx1]
     ok = (crop.min(axis=2) > dark_max) & (crop.max(axis=2) < bright_min)
-    m = np.where(ok, m, 0).astype(np.uint8)
+    m = np.where(ok & (m > 0), 255, 0).astype(np.uint8)
     count = int(np.count_nonzero(m))
     if count == 0:
         return RoiStats(_NAN3, _NAN3, 0, inside / total)
     mean, std = cv2.meanStdDev(np.ascontiguousarray(crop), mask=m)
     return RoiStats(mean.ravel().astype(float), std.ravel().astype(float), count, inside / total)
+
+
+def mask_moments(rgb: np.ndarray, mask: np.ndarray, x0: int, y0: int, dark_max: int = 5,
+                 bright_min: int = 250) -> tuple[int, np.ndarray, np.ndarray]:
+    """(count, mean RGB, RGB correlation V^T V / N) over exactly the pixels ``mask_stats`` uses
+    (inside the frame, unclipped). Research use (2SR, D54); NaN when no pixel counts."""
+    h, w = rgb.shape[:2]
+    bh, bw = mask.shape
+    fx0, fy0, fx1, fy1 = max(x0, 0), max(y0, 0), min(x0 + bw, w), min(y0 + bh, h)
+    if fx0 >= fx1 or fy0 >= fy1:
+        return 0, np.full(3, np.nan), np.full((3, 3), np.nan)
+    m = mask[fy0 - y0:fy1 - y0, fx0 - x0:fx1 - x0] > 0
+    crop = rgb[fy0:fy1, fx0:fx1]
+    ok = m & (crop.min(axis=2) > dark_max) & (crop.max(axis=2) < bright_min)
+    v = crop[ok].astype(np.float64)
+    if v.shape[0] == 0:
+        return 0, np.full(3, np.nan), np.full((3, 3), np.nan)
+    return int(v.shape[0]), v.mean(0), (v.T @ v) / v.shape[0]
+
+
+def polygon_mask(polygon: np.ndarray, frame_hw: tuple[int, int]) -> tuple[np.ndarray, int, int] | None:
+    """(uint8 mask over the polygon's bounding box, x0, y0) by the pixel-centre rule, or None."""
+    poly = np.asarray(polygon, float)
+    if poly.ndim != 2 or poly.shape[0] < 3 or not np.all(np.isfinite(poly)):
+        return None
+    x0, y0 = np.floor(poly.min(0)).astype(int)
+    x1, y1 = np.ceil(poly.max(0)).astype(int)
+    bw, bh = x1 - x0 + 1, y1 - y0 + 1
+    if bw * bh > 4 * frame_hw[0] * frame_hw[1]:
+        return None
+    return _rasterise(poly, x0, y0, bw, bh), int(x0), int(y0)
 
 
 def pool_stats(mean: np.ndarray, std: np.ndarray, count: np.ndarray, vis: np.ndarray,
@@ -142,7 +185,7 @@ class RoiExtractor:
         self.min_valid_pixels, self.min_visibility = int(min_valid_pixels), float(min_visibility)
         self.dark_max, self.bright_min = int(dark_max), int(bright_min)
         self._last: tuple[int, int, np.ndarray] | None = None  # (target_id, epoch, box centre)
-        base = {RoiId.FOREHEAD, RoiId.LEFT_CHEEK, RoiId.RIGHT_CHEEK}
+        base = {RoiId.FOREHEAD, RoiId.LEFT_CHEEK, RoiId.RIGHT_CHEEK, RoiId.FULL_SKIN}
         needed = [c for r in self.roi_ids for c in self.pools.get(r, (r,))]
         self._needs_extra = any(r not in base for r in needed)
 
@@ -156,7 +199,8 @@ class RoiExtractor:
         self._last = None
 
     def extract(self, frame: Frame, target_id: int, polygons: Mapping[str, np.ndarray] | None,
-                motion_px: float | None = None) -> RoiObservation:
+                motion_px: float | None = None, landmarks: np.ndarray | None = None,
+                scheme: str | None = None) -> RoiObservation:
         k = len(self.roi_ids)
         mean, std = np.full((k, 3), np.nan), np.full((k, 3), np.nan)
         count, vis, valid = np.zeros(k, np.int64), np.zeros(k), np.zeros(k, bool)
@@ -165,7 +209,15 @@ class RoiExtractor:
         def single(rid: RoiId) -> tuple:
             if rid not in cache:
                 poly = None if polygons is None else polygons.get(rid.value)
-                if poly is None:
+                if rid is RoiId.FULL_SKIN:
+                    from facevitals.roi.full_skin import full_skin_stats
+
+                    s = full_skin_stats(frame.rgb, landmarks if polygons is not None else None, scheme,
+                                        self.dark_max, self.bright_min, self.min_valid_pixels)
+                    ok = s.count >= self.min_valid_pixels and s.visibility >= self.min_visibility
+                    cache[rid] = (s.mean if ok else np.full(3, np.nan), s.std if ok else np.full(3, np.nan),
+                                  s.count, min(1.0, max(0.0, s.visibility)), ok)
+                elif poly is None:
                     cache[rid] = (np.full(3, np.nan), np.full(3, np.nan), 0, 0.0, False)
                 else:
                     s = polygon_stats(frame.rgb, poly, self.dark_max, self.bright_min)
@@ -200,7 +252,7 @@ class RoiExtractor:
         if target_id is None:
             self._last = None
             return None
-        motion, polygons = None, None
+        motion, polygons, points, scheme = None, None, None, None
         if target is not None:
             x, y, w, h = target.bbox_xywh
             c = np.array([x + w / 2, y + h / 2])
@@ -209,9 +261,10 @@ class RoiExtractor:
             self._last = (target_id, epoch, c)
             if target.landmarks_xy is not None:
                 polygons = roi_polygons(target.landmarks_xy, target.landmark_scheme)
+                points, scheme = target.landmarks_xy, target.landmark_scheme
                 if self._needs_extra and polygons is not None:
                     extra = extra_polygons(target.landmarks_xy, target.landmark_scheme)
                     polygons = polygons | (extra or {})
         else:
             self._last = None
-        return self.extract(frame, target_id, polygons, motion)
+        return self.extract(frame, target_id, polygons, motion, points, scheme)
