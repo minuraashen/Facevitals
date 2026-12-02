@@ -1,11 +1,14 @@
 {
-  "note": "Frozen on the train split of SRMC_N baseline (tools/freeze_round1.py). Do not edit by hand.",
+  "note": "Frozen on the train split of the organizer data (SRMC_N + SRMC_AB) by tools/freeze_round1.py. Do not edit by hand.",
   "backend": {
     "win_s": 8.0,
     "skin_floor": 0.7,
     "regress_ridge": 0.05,
-    "prior_mu": 88.41772151898734,
-    "prior_sd": 14.54762229784237,
+    "band_lo_hz": 0.5,
+    "band_hi_hz": 3.3,
+    "gop_comb": "off",
+    "prior_mu": 86.65126050420169,
+    "prior_sd": 15.519153080257817,
     "prior_gamma": 0.0
   },
   "gating": {
@@ -13,22 +16,26 @@
   },
   "calibrator": {
     "mean": [
-      0.1584627048975865
+      0.1664585224929738
     ],
     "std": [
-      0.03399400903126759
+      0.042262020798112226
     ],
     "w": [
-      0.6126041518367962
+      0.7475546559133971
     ],
-    "b": -0.012857927069401908,
+    "b": 0.348096826502915,
     "features": [
       "peak_mass_raw"
     ],
     "tol_bpm": 10.0
   },
   "trained_on": {
-    "videos": 158,
-    "groups": 81
+    "videos": 238,
+    "groups": 161,
+    "videos_per_group": {
+      "AB": 80,
+      "N": 158
+    }
   }
 }

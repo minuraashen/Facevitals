@@ -25,9 +25,12 @@ from facevitals import evaluation as ev, metrics   # noqa: E402
 from facevitals.hr import clip_from_spectra         # noqa: E402
 from facevitals.quality import auroc, fit           # noqa: E402
 
-# chosen in tools/sweep_backend.py on train (docs/14 §6.2). Pending check: "frozen_wide" (filter edges
-# 0.55/3.2 Hz, outside the 40-180 bpm search range) once SRMC_AB base traces are complete.
-BACKEND = dict(win_s=8.0, skin_floor=0.7, regress_ridge=0.05)
+# chosen in tools/sweep_backend.py on train (docs/14 §6.2). Filter edges 0.5/3.3 Hz lie outside the 40-180 bpm
+# search range (0.65/3.0 Hz cost 4.8 dB at 40 bpm, 6 dB at 180 bpm). N+AB train: dMAE -0.31 [-1.46, +0.80],
+# PR < 55 bpm clips 21.5 -> 12.0 (outputs/experiments/exp_band.py).
+# Codec-pattern handling off: on N+AB train it hurt C5 by 2.0-2.6 bpm raw MAE (c5_bf significant) and gave
+# base only +0.25 [-0.01, +0.66] (outputs/experiments/exp_gop.py).
+BACKEND = dict(win_s=8.0, skin_floor=0.7, regress_ridge=0.05, band_lo_hz=0.5, band_hi_hz=3.3, gop_comb="off")
 GATED = dict(feature=("peak_mass_raw",), tol_bpm=10.0, l2=1.0, gamma_max=1.0)
 
 
