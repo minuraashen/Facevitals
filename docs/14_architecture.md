@@ -1,7 +1,7 @@
 # 14 — Round 1 architecture (decision record and design)
 
-**Status:** chosen 1 Dec 2026; implemented in `facevitals/` (package) and `tools/` (batch scripts).
-Results are in [§6](#6-results); the parameters live in `facevitals/config.py`.
+**Status:** chosen 1 Dec 2026; implemented in `facevitals/` (package) and `tools/` (batch scripts). The final configuration was frozen on 2 Dec 2026 on the train split of **SRMC_N + SRMC_AB**, and the held-out test split was run once.
+Results are in [§6](#6-results), with headline numbers in [§6.0](#60-headline-numbers). The frozen parameters are in `config/round1_frozen.json`.
 
 ## 1. How the architecture was chosen
 
@@ -33,73 +33,98 @@ Deep models stay an option for later rounds (docs/13 §6–7).
 
 ```
 video ─► ingest (OpenCV, true timestamps, rotation metadata, >30 fps box-averaged)
-      ─► constraint simulation (C1 sensor model | C4 antialiased bicubic | C5 real H.264 encode)
+      ─► constraint simulation (C1 sensor model | C4 antialiased bicubic | C5 real H.264 encode / on-device traces)
       ─► FACE: MediaPipe Face Landmarker 478 pts, ~10 Hz on a ≤480 px copy (CLAHE copy for detection
                only when dark), One-Euro smoothing at keyframes, linear interpolation between keyframes,
                rotation retry, hold ≤0.5 s on loss
       ─► ROI: full-skin mask (oval − eyes/brows − mouth) + forehead(2) + malar(2), adaptive YCrCb skin gate
               (centre updated at keyframes), 2 background patches + frame-outside-face mean, head motion
       ─► CACHE: per-frame mean RGB per ROI (cache/traces/<condition>/<video>.npz)
-      ─► BACK END: gap fill → codec-pattern detection (low fps only) → cubic resample on timestamps → despike
-               → CHROM + POS per ROI, band-pass 0.65–3 Hz
-               → per 8 s window (1 s hop): ridge-regress out projected background/frame refs + head motion
-                 (+ the codec pattern, when detected)
-               → spectra → SNR-softmax ROI fusion (full-skin floor) → [optional prior N(μ,σ)^γ]
-               → Viterbi per-second track + clip HR (argmax of time-averaged posterior)
-               → confidence features → calibrated P(|err| ≤ 10 bpm)
+      ─► BACK END: gap fill → cubic resample on timestamps → despike
+               → CHROM (0.7) + POS (0.3) per ROI, band-pass 0.5–3.3 Hz, HR search range 40–180 bpm
+               → per 8 s window (1 s hop): ridge-regress (λ = 0.05) out projected background/frame refs + head motion
+               → spectra → SNR-softmax ROI fusion (full-skin floor 0.7)
+               → Viterbi per-second track + clip HR (argmax of the time-averaged posterior)
+               → confidence = logistic(peak mass) ≈ P(|err| ≤ 10 bpm)
+               → final clip HR: posterior × prior N(μ, σ)^γ with γ = 1 − confidence (μ, σ from train)
       ─► OUTPUTS: processed_output.csv, reference_signal.csv, RoundX_*.mat (docs/04)
 ```
 
-Every number in `facevitals/config.py` cites docs/13 or a measurement.
+Every number in `facevitals/config.py` cites docs/13 or a measurement; the frozen values in `config/round1_frozen.json` override the defaults.
 
-**Deviation from the rule book:** the band edge is **0.65 Hz instead of 0.7 Hz**, because SRMC_AB contains PR = 40 bpm. The rule-book band is run as a sensitivity check.
+**Deviation from the rule book:** the rule-book band 0.7–3 Hz is the **search range** (we use 40–180 bpm, because SRMC_AB contains PR = 40). The band-pass filter edges sit **outside** it, at 0.5/3.3 Hz. Filter edges on the range itself (0.65/3.0 Hz) cost 4.8 dB at 40 bpm and 6 dB at 180 bpm. Overall MAE did not change significantly (Δ −0.31 [−1.46, +0.80]), and the error on PR < 55 bpm clips fell from 21.5 to 12.0 bpm (`outputs/experiments/exp_band.py`).
 
 ## 3. Constraints
 
 | | Simulation (in code, on raw videos) | Mitigation in the pipeline |
 |---|---|---|
-| **C1** ≤ 50 lux | Linear-light sensor model: g = lux/300 → Poisson shot noise + read noise. **Fixed exposure** (training slide) and **ISO-capped auto** variant; curve 50/25/10/5 lux | Detection-only CLAHE; large skin mask (√N averaging); CHROM normalisation; tracker/prior |
-| **C4** ≤ 640×480, QVGA stress | Antialiased bicubic fit-inside (MATLAB `imresize` equivalent) | Landmarker works on its own face crop; full-skin mask keeps thousands of pixels at QVGA |
-| **C5** ≤ 500 kbps, ≤ 10 fps | **Video stream:** real libx264 encode (imageio-ffmpeg, single-threaded so it is deterministic). The sender downscales to ≤640 px, **averages the source frames of each 1/10 s** (`tmix`, i.e. a 10 fps camera with full-period exposure), and encodes at 500 kbps with **no B-frames** (low-latency streaming). Stress variant: default B-frames. **On-device mode** (the C5 definition in docs/02): the phone runs the front end and sends 10 Hz ROI colour traces, about 13 kbps | Temporal pre-filter at the sender (stops >5 Hz noise aliasing into the pulse band); timestamp resampling; harmonic term only below Nyquist; codec frame-type pattern estimated on the background and regressed out; confidence-gated prior when the pulse is destroyed |
+| **C1** ≤ 50 lux | Linear-light sensor model: g = lux/300 → shot noise + read noise, calibrated on the real Dim clips. **Fixed exposure** (training slide) and **ISO-capped auto** variant; curve 50/25/10/5 lux | Detection-only CLAHE; large skin mask (√N averaging); CHROM normalisation; confidence-gated prior |
+| **C4** ≤ 640×480, QVGA stress | Antialiased bicubic fit-inside (MATLAB `imresize` equivalent) | Landmarker works on its own ≤480 px copy; the full-skin mask keeps thousands of pixels even at QVGA |
+| **C5** ≤ 500 kbps, ≤ 10 fps | **Video stream:** real libx264 encode (imageio-ffmpeg, single-threaded so it is deterministic). The sender downscales to ≤640 px, **averages the source frames of each 1/10 s** (`tmix`, i.e. a 10 fps camera with full-period exposure) and encodes **without B-frames** (low-latency streaming). It aims at 90 % of the cap, then verifies the achieved bitrate and re-encodes if it is over: all 496 encodes are under their limit (500 kbps clips: median 447, max 460). Stress variants: default B-frames; plain frame dropping; 250 and 150 kbps. **On-device mode** (the C5 definition in docs/02): the phone runs the front end and sends 10 Hz ROI colour traces, about 13 kbps | Temporal pre-filter at the sender (stops >5 Hz noise aliasing into the pulse band); timestamp resampling; harmonic term only below Nyquist; confidence-gated prior when compression destroys the pulse; on-device mode avoids compression entirely |
 
 ## 4. Evaluation protocol
 - **Splits:** `config/splits_round1.csv`, made by `tools/make_splits.py`.
   - Unit = `split_group`, so subjects that look like the same person stay together.
-  - 20 % of groups are **test**, frozen and run once at the end.
-  - 80 % are **train**, with 5 grouped folds. Out-of-fold results = "validation" (criterion 2).
+  - **Test:** 20 % of groups, 40 groups / 55 recordings (36 N, 19 AB). Frozen before any tuning and run **once**, on 2 Dec 2026, after the configuration was frozen.
+  - **Train:** 80 %, 161 groups / 238 recordings (158 N, 80 AB), with 5 grouped folds. Out-of-fold (OOF) results = "validation" (criterion 2).
   - Stratified by N/AB × condition × skin tone.
-- **Only fitted quantities:**
-  - the population prior μ, σ: out-of-fold, reported separately from the raw physics estimate;
-  - the confidence calibrator: about 10 weights.
+- **Fitted quantities (train only):** the population prior μ = 86.7, σ = 15.5 bpm, and a 1-feature logistic confidence model (2 weights). Validation refits both without the held-out fold (`tools/freeze_round1.py`).
 - **Every table includes:**
   - the mean predictor;
   - the shuffled-label chance;
-  - raw vs prior estimates;
-  - strata by condition, task, device, group (N/AB) and skin tone.
-- **Spot labels:** resting clips are the clean benchmark. The task clips' reading time is unknown, so first/last/median-track estimators are compared on train only.
+  - raw (physics only) vs final (prior-gated) estimates;
+  - strata by group (N/AB), device, skin tone and task.
+- **Constraints** are evaluated **paired**: each condition vs the baseline on the same recordings, with a bootstrap 95 % CI of the MAE change.
+- **Subsets:** the constraint subset (`config/constraint_subset_round1.txt`) holds all 55 test recordings and 76 stratified train recordings (51 N, 25 AB). The degradation curves (25/10/5 lux, 250/150 kbps) are on the train subset only.
+- **Spot labels:** one pulse-oximeter reading per recording, at an unknown time within the clip.
 
 ## 5. Code map
 | File | Role |
 |---|---|
-| `facevitals/config.py` | All parameters |
+| `facevitals/config.py` | All parameters (defaults; frozen values in `config/round1_frozen.json`) |
 | `facevitals/video.py` | Ingest |
-| `facevitals/constraints.py` | C1 / C4 / C5 |
+| `facevitals/constraints.py` | C1 / C4 / C5 simulation, C5 on-device traces |
 | `facevitals/extract.py`, `facevitals/roi.py` | Front end, trace cache |
 | `facevitals/dsp.py`, `facevitals/hr.py` | Back end |
 | `facevitals/quality.py` | Confidence calibration |
 | `facevitals/pipeline.py` | Frozen configuration, final estimate, per-second table |
 | `facevitals/export.py` | Submission files (docs/04) |
-| `process_round1.py` (`.m` wrapper) | The one main function: baseline + C1 + C4 + C5 |
-| `facevitals/metrics.py` | Metrics, chance test, bootstrap |
+| `facevitals/metrics.py`, `facevitals/evaluation.py` | Metrics, chance test, bootstrap; evaluation helpers |
+| `process_round1.py` (`.m` wrapper) | The one main function: baseline + C1 + C4 + C5 (+ stress variants) |
 | `tools/extract_traces.py` | Batch front end |
 | `tools/make_splits.py` | Splits |
-| `tools/evaluate_hr.py` | Subject-independent evaluation |
-| `tools/sweep_backend.py` | Configuration search (train only) |
-| `tools/freeze_round1.py`, `tools/evaluate_frozen.py` | Freeze the configuration; evaluate it per condition |
+| `tools/sweep_backend.py` | Configuration search and textbook baselines (train only) |
+| `tools/freeze_round1.py` | OOF validation, then freeze the configuration |
+| `tools/evaluate_frozen.py` | Evaluate the frozen pipeline per condition (`--report-test` once) |
+| `tools/constraint_table.py` | Paired constraint-vs-baseline table |
+| `tools/benchmark_round1.py` | Benchmark vs textbook methods and the mean predictor |
+| `tools/profile_latency.py` | Per-stage latency |
 
 ## 6. Results
 
-All numbers below are on the **train split** (158 SRMC_N recordings, 81 subject groups), out-of-fold or with only 2 fitted scalars. The test split stays untouched until the final run.
+### 6.0 Headline numbers
+Held-out **test split** (55 recordings, 40 subject groups; run once, after freezing). HR in bpm; 95 % bootstrap CI in brackets.
+
+| Estimator | MAE | RMSE | r | Within 5 / 10 bpm |
+|---|---|---|---|---|
+| Mean predictor (train mean, 86.7) | 13.5 [10.3, 17.0] | 18.7 | — | 27 / 44 % |
+| Textbook CHROM (best classical baseline) | 17.5 [13.0, 22.2] | 24.7 | 0.34 | 27 / 51 % |
+| **Ours, raw physics** (no prior) | 13.6 [10.1, 17.6] | 19.9 | **0.50** | **36** / 60 % |
+| **Ours, final** (submitted `clip_hr_bpm`) | **12.5 [9.2, 16.3]** | 18.7 | 0.36 | **40 / 62 %** |
+
+- **Shuffled-label chance** (97.5th percentile of within 5 bpm): raw 25 %, final 33 %. Both estimators are above it, so the pipeline measures the pulse rather than the label distribution.
+- **Ours vs textbook CHROM:** raw −3.9 [−6.4, −1.7], final −5.0 [−8.7, −1.0] bpm MAE. Significantly better.
+- **Ours vs the mean predictor:** −0.9 [−3.1, +1.2]. Better, but **not significant**.
+- **Constraints on the same 55 test recordings (final MAE):**
+  - baseline 12.5;
+  - C1 50 lux 12.4;
+  - C4 640×480 12.6;
+  - C5 video stream 12.8;
+  - C5 on-device 12.1.
+- **Latency:** 11.5 ms per frame on one laptop core at ≤640 px input (≈ 85 fps), plus 30 ms per 1 s update. The first HR arrives after 8 s.
+- **Honest reading:**
+  - The pipeline beats the textbook rPPG methods clearly and correlates with the reference (r = 0.50 raw).
+  - It is **not clinical-grade**. On these recordings, with one spot reading per clip, no method we tested is far from the mean predictor.
 
 ### 6.1 What the data allows (measured 1 Dec 2026)
 - **Pulse visibility depends on the camera.** We aligned each clip's spectrum on its reference PR and averaged:
@@ -108,8 +133,13 @@ All numbers below are on the **train split** (158 SRMC_N recordings, 81 subject 
   - Timestamps were ruled out as the cause: the estimate/reference ratios are spread both sides of 1 (median 0.97).
 - **Label timing:** first-10 s and last-10 s estimators are no better than the whole clip, so the unknown reading time is not the dominant error.
 - **Task 3 (sit-ups):** shows a −9.6 bpm bias, consistent with breathing artefacts after exercise.
+- **SRMC_AB (ward patients):** PR 40–131 bpm. In train validation, AB has the best within-5 rate (56 % raw), because most AB clips are HD recordings of resting patients.
 
-### 6.2 Back-end choices (tools/sweep_backend.py; raw estimator, train out-of-fold)
+### 6.2 Back-end choices (train only)
+`tools/sweep_backend.py`, raw estimator.
+
+**Selection sweep (SRMC_N train, 158 recordings):**
+
 | Variant | MAE | r | Within 5 bpm |
 |---|---|---|---|
 | Default (10 s windows, skin floor 0.4, OLS regression) | 14.54 | 0.42 | 28 % |
@@ -120,77 +150,151 @@ All numbers below are on the **train split** (158 SRMC_N recordings, 81 subject 
 | In-phase coherence fusion (Architecture C) | 17.19 | 0.27 | 22 % |
 | Label-free spectral whitening | 18.3–34.0 | ≤ 0.35 | — |
 
+**Checks on N+AB train (238 recordings), paired bootstrap:**
+
+| Change | Effect | Decision |
+|---|---|---|
+| Filter edges 0.5/3.3 Hz instead of 0.65/3.0 | Δ MAE −0.31 [−1.46, +0.80]; PR < 55: 21.5 → 12.0 | **Adopted** (design rule, no overall cost) |
+| Codec frame-type pattern regressed (vs off) | base +0.25 [−0.01, +0.66] (borderline); **C5 −2.4, C5 with B-frames −2.6 [−5.7, −0.1], frame-drop −2.0 when off** | **Turned off** |
+
 What the sweep showed:
 - **Artefact regression is the single most important stage.**
 - **Over-regression removes the pulse**, so the regression is ridge-regularised.
-- Coherence fusion and whitening were rejected.
+- Coherence fusion, whitening and codec-pattern regression were rejected. The architects' earlier "GOP comb halves the C5 error" (§1) came from 6 clips with a nondeterministic encoder and did not hold on 76 clips.
 
-**Codec handling:**
-- A codec period is only searched for when fs/P falls inside the pulse band, i.e. low-fps video.
-- The pumping pattern is estimated on the background and frame references and **regressed** out of the face signals.
-- Comb-filtering the face traces directly was worse (H.264 clips 15.4 vs 14.1 MAE), because it also removes a real pulse at fs/P.
+### 6.3 Validation: frozen pipeline, train out-of-fold (N + AB, 238 recordings)
+`tools/freeze_round1.py` → `outputs/eval/cv_round1.csv`. The prior and the calibrator are refitted without the held-out fold. Confidence AUROC (OOF) = 0.66.
 
-### 6.3 Frozen Round 1 pipeline, baseline (config/round1_frozen.json)
-| Estimator | MAE | RMSE | r | Within 5 / 10 bpm |
-|---|---|---|---|---|
-| Mean predictor (train-fold mean) | 11.9 | 14.9 | — | 25 / 51 % |
-| Shuffled-label chance (raw) | 18.9 | — | — | 17 % (97.5th pct 23 %) |
-| **Raw physics** (no prior) | 13.0 | 17.4 | **0.46** | **34** / 49 % |
-| **Final** (confidence-gated prior, γ = 1 − conf) | **10.9** (out-of-fold CV) | 14.3 | 0.35 | 32 / 57 % |
+| Stratum (n) | Mean predictor MAE | Raw MAE / r / within 5 | **Final MAE** / r / within 10 |
+|---|---|---|---|
+| **All (238)** | 12.5 | 12.9 / 0.41 / 41 % (chance ≤ 22 %) | **11.6** / 0.31 / 56 % |
+| N (158) | 11.9 | 13.2 / 0.47 / 33 % | 11.7 / 0.35 / 53 % |
+| AB (80) | 13.7 | 12.2 / 0.34 / **56 %** | 11.6 / 0.24 / 62 % |
+| HEVC ≥ 1080p (142) | 13.8 | 11.4 / 0.48 / 46 % | 11.5 / 0.37 / 58 % |
+| H.264 ≥ 1080p (38) | 12.6 | 12.1 / 0.41 / 45 % | 11.0 / 0.26 / 61 % |
+| H.264 848×480 (58) | **9.5** | 16.9 / 0.20 / 24 % | 12.3 / 0.05 / 48 % |
+| Skin: Dark (84) / Medium Fair (105) / Fair (49) | 12.5 / 13.3 / 10.9 | 13.1 / 11.8 / 13.5 | 12.2 / 11.7 / 10.2 |
+| Resting (144) / Task 1–3 (94) | 11.6 / 12.0–17.0 | 12.1 / 11.7–14.3 | 11.0 / 11.3–14.6 |
 
-How the final estimator works:
-- The confidence is a 1-feature logistic model (spectral peak mass), with out-of-fold AUROC 0.63.
-- The prior shrinks a clip toward the population HR only in proportion to how weak its pulse peak is.
-- The raw estimate is always reported alongside.
+- **Skin tone:** no stratum is far from the others. Final MAE is within 1.4 bpm of the overall value, and raw within 5 bpm is 35–48 %.
+- **Weak spot:** the 848×480 phone clips. Their raw estimate is weak (r = 0.20), and the final estimate is **worse than predicting the mean** in this stratum (on test it was better: 6.8 vs 9.6, n = 14).
 
-**Honest reading:**
-- The raw physics estimator is well above chance (34 % vs 23 % within 5 bpm) and correlates with the reference (r = 0.46).
-- Its MAE is still above the mean predictor's, because of the 848×480 recordings, which carry almost no pulse.
-- The gated final estimator beats the mean predictor while keeping a positive correlation.
+### 6.4 Benchmark: same recordings, same front end
+`tools/benchmark_round1.py`. Textbook = one projection on the face-skin mask, rule-book band 0.7–3 Hz, no artefact regression, no fusion, peak of the window-averaged spectrum (the classical evaluation in rPPG-Toolbox, docs/13 §6).
 
-### 6.4 Constraints (train subset, 51 recordings; paired with the baseline on the same clips)
-`tools/evaluate_frozen.py`, `outputs/eval/constraints_table_train.csv`. Δ raw = paired change in raw MAE vs the baseline, with a bootstrap 95 % CI. The mean predictor on this subset scores 12.0.
+| Method | Train OOF MAE / r / within 5 (238) | **Test** MAE / r / within 5 (55) |
+|---|---|---|
+| Mean predictor | 12.5 / — / 23 % | 13.5 / — / 27 % |
+| GREEN | 28.7 / 0.01 / 13 % | 35.5 / −0.07 / 9 % |
+| POS | 19.0 / 0.23 / 32 % | 21.9 / 0.40 / 18 % |
+| CHROM | 16.2 / 0.27 / 34 % | 17.5 / 0.34 / 27 % |
+| **Ours, raw** | 12.9 / **0.41** / **41 %** | 13.6 / **0.50** / 36 % |
+| **Ours, final** | **11.6** / 0.31 / 39 % | **12.5** / 0.36 / **40 %** |
 
-| Condition | Raw MAE | Raw r | Within 5 bpm | Δ raw [95 % CI] | Final MAE | Final within 10 |
+- **Published context** (different data, so not directly comparable; docs/13 §6): POS on MMPD (low light, 320×240, darker skin) scores MAE 12.4 / r 0.18, and CHROM 13.7 / r 0.08. Our raw estimator reaches similar MAE with a much higher correlation, on data that is at least as hard (phone recordings, ward patients, spot labels).
+- **Deep models** (PhysNet, EfficientPhys) were not run. Doing so on these splits is the next benchmark step.
+
+### 6.5 Constraints (paired with the baseline on the same recordings)
+`tools/constraint_table.py`. Δ raw = change in raw MAE vs the baseline (95 % CI). Final = submitted estimate.
+
+**Train subset (76 recordings: 51 N, 25 AB; mean predictor 12.5):**
+
+| Condition | Raw MAE | Raw r | Δ raw [95 % CI] | Final MAE | Final within 10 |
+|---|---|---|---|---|---|
+| Baseline (original video) | 13.1 | 0.44 | — | 11.9 | 55 % |
+| **C4** 640×480 | 12.4 | 0.49 | −0.3 [−1.5, +0.7] | 12.0 | 53 % |
+| C4 320×240 (stress) | 13.7 | 0.47 | +0.6 [−0.7, +2.1] | 11.9 | 49 % |
+| **C1** 50 lux, fixed exposure | 13.2 | 0.51 | +0.1 [−1.7, +1.8] | 11.5 | 55 % |
+| C1 50 lux, auto exposure (stress) | 12.0 | 0.50 | −1.1 [−3.1, +0.5] | 10.9 | 62 % |
+| C1 25 lux | 13.2 | 0.48 | +0.1 [−1.9, +2.0] | 11.3 | 54 % |
+| C1 10 lux | 12.1 | 0.48 | −1.0 [−3.2, +1.2] | 10.5 | 57 % |
+| C1 5 lux | 15.9 | 0.32 | +2.8 [−1.2, +7.1] | 11.1 | 55 % |
+| **C5** video, 500 kbps, 10 fps | 17.0 | 0.17 | **+3.9 [+0.6, +7.5]** | 13.4 | 49 % |
+| C5 video, 250 kbps | 19.4 | 0.08 | +6.3 [+2.5, +10.4] | 13.7 | 46 % |
+| C5 video, 150 kbps | 18.1 | 0.04 | +5.0 [+0.8, +9.3] | 14.0 | 47 % |
+| C5 video, frame dropping instead of averaging | 20.7 | 0.05 | +7.6 [+3.6, +12.1] | 12.8 | 51 % |
+| C5 video with B-frames (stress) | 22.8 | 0.00 | +9.7 [+4.6, +14.8] | 13.1 | 50 % |
+| **C5 on-device** (10 Hz traces, 13 kbps) | 14.4 | 0.30 | +1.3 [−0.2, +3.3] | 11.9 | 57 % |
+
+**Test split (55 recordings; mean predictor 13.5):**
+
+| Condition | Raw MAE | Raw r | Δ raw [95 % CI] | Final MAE | Final r | Final within 10 |
 |---|---|---|---|---|---|---|
-| Baseline (original video) | 12.7 | 0.49 | 35 % | — | 11.8 | 57 % |
-| **C4** 640×480 | 13.2 | 0.47 | 27 % | +0.5 [−1.6, +2.5] | 11.8 | 57 % |
-| C4 320×240 (stress) | 15.5 | 0.40 | 27 % | +2.8 [+0.2, +5.9] | 12.3 | 49 % |
-| **C1** 50 lux, fixed exposure | 12.5 | 0.57 | 33 % | −0.2 [−3.0, +2.4] | 11.6 | 57 % |
-| C1 50 lux, auto exposure (stress) | 12.4 | 0.45 | 31 % | −0.2 [−1.9, +1.3] | 10.7 | 65 % |
-| C1 25 lux | 13.6 | 0.52 | 27 % | +0.9 [−2.1, +4.0] | 11.2 | 57 % |
-| C1 10 lux | 13.7 | 0.39 | 31 % | +1.0 [−2.0, +3.8] | 12.6 | 55 % |
-| C1 5 lux | 16.9 | 0.25 | 25 % | +4.3 [−0.2, +8.8] | 11.1 | 57 % |
-| **C5 on-device mode** (10 Hz traces, 13 kbps) | **12.1** | **0.53** | **35 %** | −0.5 [−2.3, +1.1] | 11.1 | 59 % |
-| C5 video stream, 500/250/150 kbps | *(re-run with the enforced bitrate cap in progress)* | | | | | |
+| Baseline | 13.6 | 0.50 | — | 12.5 | 0.36 | 62 % |
+| **C4** 640×480 | 14.3 | 0.51 | +0.7 [−0.5, +1.9] | 12.6 | 0.40 | 58 % |
+| C4 320×240 (stress) | 14.2 | 0.55 | +0.5 [−2.0, +3.0] | 11.7 | 0.45 | 62 % |
+| **C1** 50 lux, fixed | 14.1 | 0.44 | +0.4 [−2.4, +3.6] | 12.4 | 0.30 | 62 % |
+| C1 50 lux, auto (stress) | 13.4 | 0.55 | −0.2 [−2.2, +1.3] | 11.2 | 0.51 | 62 % |
+| **C5** video, 500 kbps, 10 fps | 17.7 | 0.26 | +4.1 [−0.3, +8.5] | 12.8 | 0.32 | 58 % |
+| C5 video with B-frames (stress) | 23.9 | 0.11 | +10.3 [+4.6, +16.1] | 13.8 | 0.21 | 55 % |
+| **C5 on-device** | 13.3 | 0.52 | −0.3 [−1.9, +1.3] | 12.1 | 0.40 | 64 % |
 
-What the table shows:
-- **C4 at VGA and C1 down to 10 lux cost nothing measurable.** The large full-skin mask averages thousands of pixels, and CHROM normalises brightness. QVGA and 5 lux are where losses start, matching docs/13 §8–9 (POS fails only near 1 lux in [24]).
-- **The final estimator stays at or below the mean predictor in every condition.** When the pulse weakens, the confidence gate shifts weight to the prior instead of reporting a wrong peak.
-- **C5 video stream: the frame rate, not only the bitrate, destroys the pulse.**
-  - Decimating the cached baseline traces to 10 fps with no compression at all: frame dropping raises raw MAE 12.7 → 17.3, because sensor noise above 5 Hz aliases into the pulse band. Averaging each 1/10 s (a full-period shutter) keeps 12.7 (`outputs/experiments/exp_c5_rate.py`).
-  - The sender therefore averages frames before encoding. On top of this, H.264 at 500 kbps removes most of the remaining sub-grey-level pulse: x264 discards small residuals.
-  - No x264 setting helped reliably. `grain`, AQ off, DCT decimation off and 320 px all had paired CIs spanning zero (`exp_c5_encoder.py`). Note: x264 frame threading made encodes nondeterministic, so the encoder now runs single-threaded.
-- **C5 on-device mode** keeps baseline accuracy at 13 kbps, 1/38 of the budget. The phone runs the front end and sends only the 10 Hz ROI colour traces, which matches the C5 definition in docs/02 ("on-device or low-bandwidth offline mode"). This is our recommended C5 deployment. The video-stream result is reported as the worst case.
+What the constraint tables show:
+- **C4 and C1 (down to 10 lux) cost nothing measurable** on train or test. The large full-skin mask averages thousands of pixels, and CHROM normalises brightness. Losses start only at 5 lux, consistent with docs/13 §8 (POS fails near 1 lux in [24]).
+- **C5 video stream:**
+  - **The frame rate is fixed by the sender design.** Decimating the cached baseline traces to 10 fps without compression: dropping frames raises raw MAE 12.7 → 17.3, while averaging each 1/10 s keeps 12.7 (`outputs/experiments/exp_c5_rate.py`). On real encodes, averaging beats dropping by 3.7 bpm.
+  - **Compression is the remaining loss.** At 500 kbps, H.264 removes most of the sub-grey-level pulse (+3.9 raw). No x264 setting helped reliably: `grain`, AQ off, DCT decimation off and 320 px all had paired CIs spanning zero (`exp_c5_encoder.py`).
+  - **B-frames are clearly harmful** (+9.7). A low-latency, no-B-frame sender is the right C5 design.
+- **The confidence gate makes the final estimate robust:** in every condition the final MAE stays close to the baseline's: 10.5–14.0 on train (baseline 11.9) and 11.2–13.8 on test (baseline 12.5), even where the raw estimate loses most of the pulse.
+- **C5 on-device mode** keeps baseline accuracy (test Δ −0.3) at 13 kbps, 1/38 of the budget. It is our **recommended C5 deployment**. The video-stream result is reported as the worst case.
 
-### 6.5 Latency (Criterion 4; `tools/profile_latency.py`, `outputs/eval/latency.csv`)
-Measured on the development laptop: Intel 13th-gen mobile CPU, **one core**, OpenCV single-threaded, idle machine. Units are ms per frame unless stated.
+### 6.6 Latency (Criterion 4)
+`tools/profile_latency.py` → `outputs/eval/latency.csv`. Development laptop: Intel 13th-gen mobile CPU, **one core**, OpenCV single-threaded, idle machine, 2 Dec 2026. Units are ms per frame unless stated.
 
-| Source → analysed | Decode | Constraint sim | Detection resize | Landmarker (10 Hz) | ROI sampling | Front end total (excl. decode) | Real-time factor |
+| Source → analysed | Decode | Constraint sim | Detection resize | Landmarker (10 Hz) | ROI sampling | **Front end total** (excl. decode) | Real-time factor |
 |---|---|---|---|---|---|---|---|
-| 848×480 → 848×480 (20 fps) | 1.6 | — | 2.6 | 5.9 (12 ms/call) | 10.4 | 19.9 | 0.43 |
-| 1280×720 → 640×360 (C4) | 2.0 | 5.0 | 1.5 | 4.2 (13 ms/call) | 10.8 | 22.0 | 0.72 |
-| 1920×1440 → 1920×1440 | 24.4 | — | 4.6 | 5.6 (17 ms/call) | 16.6 | 28.9 | 1.60 |
+| 848×480 → 848×480, 20 fps | 1.3 | — | 1.4 | 3.2 (6.6 ms/call) | 5.6 | **11.8** | 0.26 |
+| 848×480 → 640×362 (C4), 20 fps | 0.9 | 1.1 | 0.8 | 3.3 (6.8 ms/call) | 5.7 | **11.8** | 0.25 |
+| 1280×720 → 640×360 (C4), 30 fps | 1.8 | 2.4 | 0.7 | 2.1 (6.3 ms/call) | 5.7 | **11.5** | 0.40 |
+| 1920×1440 → 1920×1440, 30 fps | 19.3 | — | 2.5 | 2.4 (7.3 ms/call) | 9.0 | 15.0 | 1.03 |
+| 2160×3840 (4K) → 4K, 30 fps | 59.5 | — | 8.1 | 3.8 (11.3 ms/call) | 11.6 | 24.8 | 2.53 |
 
-- **Back end:** 50–90 ms per 1 s update; about 150 ms for a full 30 s clip. Model load is 0.6–1.3 s, once.
-- **On a camera at ≤640×480 (the deployment case), the front end costs about 20 ms per frame on one core.** At 10 fps that is about 0.3 core, plus about 0.08 core for the back end.
-- The large costs for 1920×1440 clips (HEVC software decode, downscaling for the constraint simulation) are offline-only.
+- **Back end:** 30 ms per 1 s update (8 s window); 65–100 ms for a full 30 s clip; 70 ms for on-device 10 Hz traces. **Model load:** 1.2 s, once. **Model size:** `face_landmarker.task` 3.6 MB (float16). Our own fitted parameters are 4 numbers (2 calibrator weights, prior μ and σ).
+- **Deployment case (camera delivers ≤640×480):**
+  - the front end needs ≈ 11.5 ms per frame on one laptop core: up to ≈ 85 fps, or 0.35 core at 30 fps and 0.12 core at 10 fps;
+  - the back end adds 0.03 core.
+- **Offline-only costs:** the high real-time factors of the HD/4K rows come from software decode of the organizer files and the constraint-simulation downscale.
 - **Algorithmic latency:**
-  - first HR after one 8 s window, then one update per second;
+  - first HR after one 8 s window, then an update every second;
   - each per-second value describes the window centred about 4 s earlier;
-  - landmark keyframes add 0.1 s of buffering.
-  - The current Viterbi tracker uses future samples (file mode). Live mode (Round 3) needs a forward or fixed-lag version.
-- **Edge (rough extrapolation, not measured):** a Raspberry Pi 4 core is roughly 8–10× slower than this laptop core, and a Pi 5 about 3×. At 10 fps that is ≈ 3 of the Pi 4's 4 cores (borderline) and about 1 core on a Pi 5.
-  - Cheap savings: landmarks at 5 Hz, ROI masks rebuilt only at keyframes (ROI sampling is the largest stage), and a back-end update every 2 s.
-  - For comparison: POS alone costs 27 ms/frame on a Pi 4 [18], and face detection dominated a published Pi 4 pipeline [42] (docs/13 §7).
+  - landmark keyframes add ≤ 0.1 s of buffering;
+  - the clip HR is available at the end of the recording.
+  - The Viterbi tracker uses future samples (file mode); live mode (Round 3) needs a forward or fixed-lag version.
+- **Edge estimate (extrapolation, not measured).** We assume a Raspberry Pi 4 core is ≈ 8–10× slower than this laptop core and a Pi 5 ≈ 3× slower; these single-core ratios are our assumption.
+  - **Raspberry Pi 4:** front end ≈ 90–115 ms per frame, back end ≈ 0.25–0.3 s per update.
+    - **10 fps (the C5 rate): real-time on ≈ 1.3 of its 4 cores.**
+    - 30 fps: ≈ 3.5 cores, borderline.
+  - **Raspberry Pi 5:** ≈ 35 ms per frame. **30 fps on ≈ 1.1 cores.**
+  - For comparison, docs/13 §7 quotes POS at 27 ms/frame on a Pi 4 [18], and face detection dominated a published Pi 4 pipeline [42].
+  - Cheap savings if needed: landmarks at 5 Hz; ROI masks rebuilt only at keyframes (ROI sampling is the largest stage); a back-end update every 2 s.
   - To be measured on hardware (docs/12).
+
+### 6.7 Expected numbers on unseen recordings (e.g. the organizers' private set)
+These follow from the test split (subject-independent, run once). They assume recordings like the organizer data: 30 s phone clips at 40–60 cm.
+
+| | Expected (test point estimate, 95 % CI of the MAE) |
+|---|---|
+| Final clip HR MAE | **≈ 12.5 bpm** (9–16) |
+| Within 5 / 10 bpm | ≈ 40 % / 60 % |
+| Correlation with the reference | r ≈ 0.35 (final), ≈ 0.5 (raw) |
+| Bias | **−3 (train) to −7 (test) bpm**: high HR (> 110, e.g. after exercise) is underestimated |
+| Under C1 (50 lux) / C4 (VGA) | ≈ baseline (±1 bpm) |
+| Under C5 video stream (500 kbps, 10 fps) | final ≈ 13 bpm; raw degrades by ≈ 4 bpm |
+| Under C5 on-device mode | ≈ baseline |
+| Throughput / first estimate | ≈ 85 fps per laptop core at VGA; first HR after 8 s |
+
+What drives the spread:
+- **Recording device:** HD clips carry a visible pulse, while the 848×480 H.264 clips carry almost none.
+- **Heart rate range:** the gated prior pulls weak-pulse clips toward 87 bpm.
+- **Spot-label timing:** one reading per clip, at an unknown time.
+
+### 6.8 Limitations and next steps
+1. **The labels limit the measurable accuracy.** One spot reading per clip at an unknown time means a perfect per-second estimator would still show error. Resting clips are the clean benchmark.
+2. **848×480 phone clips** carry almost no pulse. Their estimate is weak, and the gate cannot always fall back to the prior in time.
+3. **High HR is underestimated** (e.g. S_N62 Task 2/3: reference 134–135, estimate 82–98). The prior and the 8 s window favour mid-range rates; a higher-HR-aware prior or task-aware windows are candidates for Round 2.
+4. **C5 video compression** removes most of the pulse; the on-device mode is the mitigation.
+5. **Next:**
+   - pretrained deep baselines (rPPG-Toolbox) on these splits;
+   - measuring latency on a Raspberry Pi;
+   - a forward-only tracker for live mode;
+   - reusing the same front end and traces for SpO₂ (Round 2).

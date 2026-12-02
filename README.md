@@ -25,6 +25,24 @@ The outputs follow docs/04:
 
 `processed_output.csv` has one row per second per condition: `hr_bpm` (tracked), `clip_hr_bpm` (final clip estimate), `clip_hr_raw_bpm` (physics only, no prior), `confidence` and `flags`.
 
+## Results (Round 1, held-out test split: 55 recordings, run once)
+| | MAE (bpm) | r | Within 5 / 10 bpm |
+|---|---|---|---|
+| Mean predictor | 13.5 | — | 27 / 44 % |
+| Textbook CHROM | 17.5 | 0.34 | 27 / 51 % |
+| **Ours, final** (`clip_hr_bpm`) | **12.5** | 0.36 | **40 / 62 %** |
+| Ours, raw physics | 13.6 | **0.50** | 36 / 60 % |
+
+Under constraints (same 55 recordings, final MAE):
+- C1 50 lux: 12.4;
+- C4 640×480: 12.6;
+- C5 video stream (500 kbps, 10 fps): 12.8;
+- C5 on-device mode: 12.1.
+
+Latency at ≤640 px input: about 11.5 ms per frame on one laptop core, and the first HR after 8 s.
+
+Details, validation, strata, degradation curves, edge estimates and limitations: [docs/14 §6](docs/14_architecture.md#6-results).
+
 ## Development workflow
 | Step | Command |
 |---|---|
@@ -32,8 +50,11 @@ The outputs follow docs/04:
 | Frozen subject-independent splits | `python tools/make_splits.py` |
 | Cache front-end traces | `python tools/extract_traces.py --conditions base c4_640x480 c5 ...` |
 | Tune the back end (train only) | `python tools/sweep_backend.py` |
-| Freeze configuration | `python tools/freeze_round1.py` → `config/round1_frozen.json` |
+| Validate (out-of-fold) and freeze | `python tools/freeze_round1.py` → `config/round1_frozen.json` |
 | Evaluate the frozen pipeline | `python tools/evaluate_frozen.py --conditions base c1_50 ...` (add `--report-test` once, at the end) |
+| Constraint vs baseline (paired) | `python tools/constraint_table.py --split train` (or `test`) |
+| Benchmark vs textbook POS/CHROM/GREEN | `python tools/benchmark_round1.py` (add `--report-test` once) |
+| Latency per stage | `python tools/profile_latency.py --ids <video_ids> --conditions base c4_640x480` |
 
 ## Layout
 ```
