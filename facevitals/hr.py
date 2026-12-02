@@ -1,9 +1,10 @@
 """Back end: cached traces -> heart rate.
 
-Per 10 s window (1 s hop): CHROM/POS pulse per ROI -> reference regression (background, frame, head
-motion) -> spectrum -> SNR-weighted fusion over ROIs and projections (full-skin floor) -> optional
-population prior (exponent gamma, reported separately) -> Viterbi track (per-second HR) and the
-time-averaged posterior (clip HR). Confidence features are returned for calibration.
+Per window (frozen v2: 8 s, 1 s hop): CHROM/POS pulse per ROI -> reference regression (background, frame, head
+motion; ridge) -> spectrum -> SNR-weighted fusion over ROIs and projections (full-skin floor; weighted mean or
+geometric) -> optional population prior (exponent gamma, reported separately) -> Viterbi track (per-second HR)
+and the clip HR (cfg.clip_estimator: time-averaged posterior, or the median of the track in v2).
+Confidence features are returned for calibration. config.py defaults are overridden by config/round1_frozen.json.
 """
 from __future__ import annotations
 

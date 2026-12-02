@@ -27,9 +27,11 @@ When the rule book and slides disagree, the rule book wins unless the slide is a
 | 08 | [08_starter_code_analysis.md](08_starter_code_analysis.md) | Understanding `ML.py` / `App.py` (BioVision SpO₂ starter) |
 | 09 | [09_technical_background.md](09_technical_background.md) | rPPG theory, HR/SpO₂/BP methods, metrics formulas |
 | 10 | [10_ambiguities_open_questions.md](10_ambiguities_open_questions.md) | Contradictions in the docs + questions to ask organizers |
-| 11 | [11_video_intro_notes.md](11_video_intro_notes.md) | Notes from the competition intro video: deadline extension, private test set, 1,909-participant dataset |
+| 11 | [11_video_intro_notes.md](11_video_intro_notes.md) | Training session (6 Nov 2026), from its transcript: scoring per whole video, live-camera evaluation in Round 1, light levels of the organizer data, keep the architecture across rounds |
 | 12 | [12_implementation_checklist.md](12_implementation_checklist.md) | Master to-do list across all rounds |
 | 13 | [13_literature_review.md](13_literature_review.md) | **Verified literature review**: algorithms, parameters, constraint evidence (C1/C4/C5), SpO₂, BP, validation standards, benchmarks; PDFs in `../related_papers/` |
+| 14 | [14_architecture.md](14_architecture.md) | Round 1 architecture: decision record, pipeline, constraints, evaluation protocol, detailed results |
+| 15 | [15_final_results.md](15_final_results.md) | **Round 1 final tables in one place**: main results vs baselines (train + test), ablation, constraints, strata, latency |
 
 ## One-paragraph summary
 Build a **real-time** system that estimates **HR, SpO₂ and BP (systolic/diastolic)** using **only an RGB camera** (no thermal, NIR or contact sensing), working for **offline video and live streams**, on **low-resolution** input, **validated against clinical reference devices / standard datasets**, and **robust to skin tone, gender, facial orientation, and low light (≤ 50 lux)**. Design for **edge deployment** (Raspberry Pi is the optional common target). Address real-world constraints **C1–C7** (at least **two** from Round 1; more = more credit; never drop one in later rounds). Three rounds of increasing scope: **R1 = HR → R2 = HR + SpO₂ → R3 = HR + SpO₂ + BP with clinical validation and a live demo**. Python or MATLAB both allowed, but file names/structure must follow the rule book exactly.

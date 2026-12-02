@@ -1,7 +1,8 @@
 """End-to-end HR for one video under one condition, with the frozen Round 1 configuration.
 
-Final clip HR = argmax of the time-averaged posterior with a confidence-gated population prior:
-gamma = gamma_max * (1 - confidence). Confident clips keep the physics estimate; clips whose spectrum
+Final clip HR = median of the Viterbi track over the per-window spectra, each multiplied by a confidence-gated
+population prior N(mu, sd)^gamma, gamma = gamma_max * (1 - confidence) (frozen v2: clip_estimator="track_median",
+gamma_max 0.75). Confident clips keep the physics estimate; clips whose spectrum
 shows no clear pulse lean toward the population HR instead of returning an arbitrary peak (docs/14 §6).
 The raw physics estimate (gamma = 0) is always reported alongside.
 """

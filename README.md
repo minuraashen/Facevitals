@@ -25,23 +25,46 @@ The outputs follow docs/04:
 
 `processed_output.csv` has one row per second per condition: `hr_bpm` (tracked), `clip_hr_bpm` (final clip estimate), `clip_hr_raw_bpm` (physics only, no prior), `confidence` and `flags`.
 
-## Results (Round 1, held-out test split: 55 recordings, run once)
-| | MAE (bpm) | r | Within 5 / 10 bpm |
+## Interactive app: recorded video or live camera
+The organizers evaluate with recorded videos **and** a live camera feed (training session, [docs/11](docs/11_video_intro_notes.md) §1). `app_round1.py` runs the same frozen pipeline frame by frame. A recorded video gives exactly the same result as `process_round1.py`.
+```
+.venv\Scripts\python app_round1.py                                  # start window: choose a video or the camera
+.venv\Scripts\python app_round1.py --video clip.mp4                  # recorded video, real-time playback
+.venv\Scripts\python app_round1.py --camera 0 --seconds 30           # live camera, 30 s session
+.venv\Scripts\python app_round1.py --video clip.mp4 --condition c1_50 --record   # under a constraint, record the screen
+```
+**What it shows:**
+- the face box and the measurement regions;
+- the pulse signal;
+- the spectrum of the latest 8 s window, with the reported HR marked;
+- the live HR (first value after 8 s, then every second) and its history;
+- at the end, the **final clip HR**, which is the scored number;
+- processing speed.
+
+**Keys:** `q` stops, `p` pauses a video.
+
+**Outputs:** `outputs/app/<name>_<condition>_<time>/` holds `processed_output.csv` and `summary.json`. With `--record` it also holds the screen recording (`app_display.mp4`, usable as the demo video); for the camera, the raw session video (`target_video.mp4`).
+
+## Results (Round 1, configuration v2, held-out test split: 55 recordings)
+| | MAE (bpm) [95 % CI] | r | Within 5 / 10 bpm |
 |---|---|---|---|
-| Mean predictor | 13.5 | — | 27 / 44 % |
-| Textbook CHROM | 17.5 | 0.34 | 27 / 51 % |
-| **Ours, final** (`clip_hr_bpm`) | **12.5** | 0.36 | **40 / 62 %** |
-| Ours, raw physics | 13.6 | **0.50** | 36 / 60 % |
+| Mean predictor | 13.5 [9.1, 18.8] | — | 27 / 44 % |
+| Textbook CHROM | 17.5 [12.7, 22.7] | 0.34 | 27 / 51 % |
+| **Ours, final** (`clip_hr_bpm`) | **12.4** [8.0, 17.6] | 0.38 | 33 / **64 %** |
+| Ours, raw physics | 12.7 [9.1, 17.0] | **0.59** | 33 / 60 % |
+
+Ours vs textbook CHROM: −5.1 bpm MAE, significant. Ours vs the mean predictor: −1.1, not significant. Train validation (238 recordings): final 11.3, raw 11.7 / r 0.51.
 
 Under constraints (same 55 recordings, final MAE):
-- C1 50 lux: 12.4;
-- C4 640×480: 12.6;
-- C5 video stream (500 kbps, 10 fps): 12.8;
-- C5 on-device mode: 12.1.
+- C1 50 lux: 12.8;
+- C4 640×480: 12.4;
+- C5 video stream (500 kbps, 10 fps): 14.0;
+- C5 on-device mode: 12.8.
 
 Latency at ≤640 px input: about 11.5 ms per frame on one laptop core, and the first HR after 8 s.
 
-Details, validation, strata, degradation curves, edge estimates and limitations: [docs/14 §6](docs/14_architecture.md#6-results).
+- **All final tables** (baselines, ablation, constraints, strata, latency): [docs/15](docs/15_final_results.md).
+- **Design details and limitations:** [docs/14 §6](docs/14_architecture.md#6-results).
 
 ## Development workflow
 | Step | Command |
@@ -54,12 +77,16 @@ Details, validation, strata, degradation curves, edge estimates and limitations:
 | Evaluate the frozen pipeline | `python tools/evaluate_frozen.py --conditions base c1_50 ...` (add `--report-test` once, at the end) |
 | Constraint vs baseline (paired) | `python tools/constraint_table.py --split train` (or `test`) |
 | Benchmark vs textbook POS/CHROM/GREEN | `python tools/benchmark_round1.py` (add `--report-test` once) |
+| Leave-one-out ablation (train OOF) | `python tools/ablation_round1.py` |
+| Main results table vs baselines | `python tools/final_results.py` |
+| Bland–Altman figures | `python tools/plot_bland_altman.py --split test` |
 | Latency per stage | `python tools/profile_latency.py --ids <video_ids> --conditions base c4_640x480` |
 
 ## Layout
 ```
 facevitals/     package: video, constraints, extract (front end), roi, dsp, hr (back end), quality,
-                metrics, evaluation, pipeline, export
+                metrics, evaluation, pipeline, export, live (frame-by-frame engine for the app)
+app_round1.py   interactive app (recorded video or live camera)
 tools/          batch scripts (dataset organisation, splits, extraction, sweeps, evaluation, freezing)
 config/         frozen splits and Round 1 configuration
 models/         face landmarker model
