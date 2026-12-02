@@ -28,7 +28,7 @@ from facevitals.acquisition import VideoFileSource
 from facevitals.buffer import RoiRingBuffer
 from facevitals.contracts import RoiId
 from facevitals.evaluation import agreement, constant_baseline, subject_level
-from facevitals.io import load_records
+from facevitals.io import load_records, load_trace, trace_paths
 from facevitals.roi import ReferenceExtractor, RoiExtractor, SkinModel
 from facevitals.rppg.classical import METHODS
 from facevitals.vision import DesignatedTargetTracker, FaceLandmarkerDetector
@@ -201,6 +201,58 @@ def process(record, detector, estimator, args):
     return row
 
 
+def score_trace(trace, args):
+    """Run the methods over a cached trace. No video is touched."""
+    from facevitals.buffer import RoiRingBuffer
+
+    buffer = RoiRingBuffer(window_s=args.window_s, max_gap_s=0.5, max_fps=120.0)
+    for observation in trace.observations():
+        buffer.append(observation)
+
+    row = {"video_id": trace.video_id,
+           "subject_id": trace.meta.get("subject_id"),
+           "cohort": trace.meta.get("cohort"),
+           "protocol": trace.meta.get("protocol"),
+           "lighting": trace.meta.get("lighting"),
+           "skin_tone": trace.meta.get("skin_tone"),
+           "age": trace.meta.get("age"),
+           "reference_pr": trace.reference_pr,
+           "frames": trace.n_samples,
+           "fps": round(trace.effective_fps, 2),
+           "coverage": round(buffer.coverage(), 3)}
+
+    if args.select == "calmest":
+        window = buffer.calmest_window(args.select_s, require_full=False)
+    else:
+        window = buffer.window()
+    if window is None:
+        row["note"] = "no usable window"
+        return row
+    row["seconds"] = round(window.duration_s, 1)
+
+    roi = RoiId.FULL_SKIN if RoiId.FULL_SKIN in window.roi_ids else window.roi_ids[0]
+    background = trace.background_channel()[-window.n_samples:]
+    estimator = HeartRateEstimator()
+
+    for name in args.methods:
+        candidate = METHODS[name](window, roi)
+        if candidate.values.size == 0:
+            row[f"{name}_raw"] = None
+            continue
+        result = estimator.estimate(candidate)
+        row[f"{name}_raw"] = round(result.value, 2) if result.is_valid else None
+        if background.size == candidate.values.size and np.all(np.isfinite(background)):
+            corrected, applied = remove_background(
+                candidate.values, background, candidate.metadata.get("rate_hz", 30.0))
+            if applied:
+                from dataclasses import replace
+                fixed = estimator.estimate(replace(candidate, values=corrected))
+                row[f"{name}_bg"] = round(fixed.value, 2) if fixed.is_valid else None
+            else:
+                row[f"{name}_bg"] = row[f"{name}_raw"]
+    return row
+
+
 def report(frame, args):
 
     reference = frame["reference_pr"].to_numpy(float)
@@ -260,6 +312,9 @@ def main(argv=None) -> int:
     parser.add_argument("--methods", nargs="+", default=["green", "pos", "chrom"])
     parser.add_argument("--protocol", default=None, help="e.g. Resting")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--from-traces", default=None,
+                        help="score cached traces instead of decoding video; "
+                             "seconds instead of hours")
     parser.add_argument("--target-fps", type=float, default=None,
                         help="decimate to this rate; 10 matches the official C5 "
                              "condition and cuts the per-frame work accordingly")
@@ -278,6 +333,17 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     import pandas as pd
+
+    if args.from_traces:
+        rows = [score_trace(load_trace(p), args) for p in trace_paths(args.from_traces)]
+        frame = pd.DataFrame([r for r in rows if r])
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        frame.to_csv(args.out, index=False)
+        print(f"{len(frame)} traces scored -> {args.out}")
+        usable = frame.dropna(subset=["reference_pr"])
+        if len(usable) >= 3:
+            report(usable, args)
+        return 0
 
     if args.report_only:
         frame = pd.read_csv(args.out)
