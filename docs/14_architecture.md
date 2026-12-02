@@ -1,6 +1,6 @@
 # 14 — Round 1 architecture (decision record and design)
 
-**Status:** chosen 1 Dec 2026; implemented in `facevitals/` (package) and `tools/` (batch scripts). The final configuration was frozen on 2 Dec 2026 on the train split of **SRMC_N + SRMC_AB**, and the held-out test split was run once.
+**Status:** chosen 1 Dec 2026; implemented in `facevitals/` (package) and `tools/` (batch scripts). The configuration was frozen on 2 Dec 2026 on the train split of **SRMC_N + SRMC_AB** (v1), and the held-out test split was run once with it. Later on 2 Dec, peak selection was improved (**v2**, §6.2) and validated on train only; the test split has not been re-run with v2.
 Results are in [§6](#6-results), with headline numbers in [§6.0](#60-headline-numbers). The frozen parameters are in `config/round1_frozen.json`.
 
 ## 1. How the architecture was chosen
@@ -43,10 +43,10 @@ video ─► ingest (OpenCV, true timestamps, rotation metadata, >30 fps box-ave
       ─► BACK END: gap fill → cubic resample on timestamps → despike
                → CHROM (0.7) + POS (0.3) per ROI, band-pass 0.5–3.3 Hz, HR search range 40–180 bpm
                → per 8 s window (1 s hop): ridge-regress (λ = 0.05) out projected background/frame refs + head motion
-               → spectra → SNR-softmax ROI fusion (full-skin floor 0.7)
-               → Viterbi per-second track + clip HR (argmax of the time-averaged posterior)
+               → spectra → SNR-softmax weights (full-skin floor 0.7) → **geometric** fusion over ROIs and methods
+               → Viterbi per-second track; clip HR = **median of the track**
                → confidence = logistic(peak mass) ≈ P(|err| ≤ 10 bpm)
-               → final clip HR: posterior × prior N(μ, σ)^γ with γ = 1 − confidence (μ, σ from train)
+               → final clip HR: posterior × prior N(μ, σ)^γ with γ = 0.75·(1 − confidence) (μ, σ from train)
       ─► OUTPUTS: processed_output.csv, reference_signal.csv, RoundX_*.mat (docs/04)
 ```
 
@@ -103,6 +103,8 @@ Every number in `facevitals/config.py` cites docs/13 or a measurement; the froze
 ## 6. Results
 
 ### 6.0 Headline numbers
+> These test numbers are for configuration **v1**. v2 (§6.2, peak selection) improved train validation: final MAE 11.63 → 11.31, r 0.31 → 0.39; raw MAE 12.86 → 11.68, r 0.41 → 0.51. The test split has **not** been re-run with v2, and `Round1_Baseline/` was built with v1.
+
 Held-out **test split** (55 recordings, 40 subject groups; run once, after freezing). HR in bpm; 95 % bootstrap CI in brackets.
 
 | Estimator | MAE | RMSE | r | Within 5 / 10 bpm |
@@ -157,27 +159,52 @@ Held-out **test split** (55 recordings, 40 subject groups; run once, after freez
 | Filter edges 0.5/3.3 Hz instead of 0.65/3.0 | Δ MAE −0.31 [−1.46, +0.80]; PR < 55: 21.5 → 12.0 | **Adopted** (design rule, no overall cost) |
 | Codec frame-type pattern regressed (vs off) | base +0.25 [−0.01, +0.66] (borderline); **C5 −2.4, C5 with B-frames −2.6 [−5.7, −0.1], frame-drop −2.0 when off** | **Turned off** |
 
+**Peak selection (v2, 2 Dec 2026; train OOF, 238 recordings).** The diagnosis (`ceiling.py`) found that clips more than 20 bpm off are 23 % of clips but carry 59 % of the error. In 35 % of those big misses the true HR was the 2nd or 3rd spectral peak, a selection error. In the other 65 % no top-3 peak was near it, so no pulse could be recovered.
+
+| Variant | Raw MAE / r / within 5 | Final MAE / r / within 5 | Decision |
+|---|---|---|---|
+| v1 (weighted-mean fusion, mean over windows, γ_max 1) | 12.86 / 0.41 / 41 % | 11.63 / 0.31 / 39 % | — |
+| 2nd-harmonic support (additive or multiplicative) | 15.9–38.2 / ≤ 0.27 | worse | Rejected: no measurable harmonic in these videos |
+| Longer windows 12 / 16 / 20 s | 13.3 / 14.2 / 14.5 | — | Rejected |
+| Geometric fusion over ROIs/methods | 12.39 / 0.40 / 42 % | 11.50 / 0.32 / 42 % | — |
+| Viterbi track median | 12.16 / 0.47 / 41 % | 11.34 / 0.34 / 39 % | — |
+| Geometric fusion + geometric mean over time | 11.86 / 0.44 / 44 % | 11.22 / 0.35 / 43 % | — |
+| **Geometric fusion + track median, γ_max 0.75 (v2)** | **11.68 / 0.51 / 43 %** | **11.31 / 0.39 / 39 %** | **Adopted** |
+
+- **v2 vs v1, paired bootstrap:**
+  - raw MAE −1.18 [−2.36, −0.11], which is significant;
+  - final MAE −0.32, r +0.08.
+- **Prior strength γ_max (0.5 / 0.75 / 1)** was chosen on the mean final MAE over baseline, C1, C4 and C5 on the train constraint subset: 11.95 / **11.55** / 11.77, against 12.21 for v1.
+  - γ 0.5 gave the best baseline (11.05) but hurt C5, where the prior does useful work.
+  - With γ 0.75, every official condition is better than or equal to v1.
+- **HD recordings (v2 raw):**
+  - HEVC ≥ 1080p: MAE 10.3, r 0.61, 48 % within 5;
+  - H.264 ≥ 1080p: MAE 9.8, r 0.51.
+- **Weakness:** the 848×480 clips (raw 16.3, r 0.14).
+
 What the sweep showed:
 - **Artefact regression is the single most important stage.**
 - **Over-regression removes the pulse**, so the regression is ridge-regularised.
 - Coherence fusion, whitening and codec-pattern regression were rejected. The architects' earlier "GOP comb halves the C5 error" (§1) came from 6 clips with a nondeterministic encoder and did not hold on 76 clips.
 
-### 6.3 Validation: frozen pipeline, train out-of-fold (N + AB, 238 recordings)
-`tools/freeze_round1.py` → `outputs/eval/cv_round1.csv`. The prior and the calibrator are refitted without the held-out fold. Confidence AUROC (OOF) = 0.66.
+### 6.3 Validation: frozen pipeline v2, train out-of-fold (N + AB, 238 recordings)
+`tools/freeze_round1.py` → `outputs/eval/cv_round1.csv`. The prior and the calibrator are refitted without the held-out fold. Confidence AUROC (OOF) = 0.65. Mean predictor MAE: all 12.5, N 11.9, AB 13.7, 848×480 9.5.
 
-| Stratum (n) | Mean predictor MAE | Raw MAE / r / within 5 | **Final MAE** / r / within 10 |
-|---|---|---|---|
-| **All (238)** | 12.5 | 12.9 / 0.41 / 41 % (chance ≤ 22 %) | **11.6** / 0.31 / 56 % |
-| N (158) | 11.9 | 13.2 / 0.47 / 33 % | 11.7 / 0.35 / 53 % |
-| AB (80) | 13.7 | 12.2 / 0.34 / **56 %** | 11.6 / 0.24 / 62 % |
-| HEVC ≥ 1080p (142) | 13.8 | 11.4 / 0.48 / 46 % | 11.5 / 0.37 / 58 % |
-| H.264 ≥ 1080p (38) | 12.6 | 12.1 / 0.41 / 45 % | 11.0 / 0.26 / 61 % |
-| H.264 848×480 (58) | **9.5** | 16.9 / 0.20 / 24 % | 12.3 / 0.05 / 48 % |
-| Skin: Dark (84) / Medium Fair (105) / Fair (49) | 12.5 / 13.3 / 10.9 | 13.1 / 11.8 / 13.5 | 12.2 / 11.7 / 10.2 |
-| Resting (144) / Task 1–3 (94) | 11.6 / 12.0–17.0 | 12.1 / 11.7–14.3 | 11.0 / 11.3–14.6 |
+| Stratum (n) | Raw MAE / r / within 5 | **Final MAE** / r / within 10 |
+|---|---|---|
+| **All (238)** | **11.7 / 0.51 / 43 %** (chance ≤ 22 %) | **11.3** / 0.39 / 58 % |
+| N (158) | 12.2 / 0.55 / 33 % | 11.2 / 0.46 / 56 % |
+| AB (80) | **10.6** / 0.43 / **62 %** | 11.6 / 0.27 / 64 % |
+| HEVC ≥ 1080p (142) | **10.3 / 0.61** / 48 % | 10.8 / 0.50 / 60 % |
+| H.264 ≥ 1080p (38) | **9.8** / 0.51 / 55 % | 11.1 / 0.29 / 58 % |
+| H.264 848×480 (58) | 16.3 / 0.14 / 22 % | 12.8 / 0.08 / 55 % |
+| Skin: Dark (84) / Medium Fair (105) / Fair (49) | 12.4 / 10.4 / 13.3 | 12.0 / 11.1 / 10.5 |
 
-- **Skin tone:** no stratum is far from the others. Final MAE is within 1.4 bpm of the overall value, and raw within 5 bpm is 35–48 %.
-- **Weak spot:** the 848×480 phone clips. Their raw estimate is weak (r = 0.20), and the final estimate is **worse than predicting the mean** in this stratum (on test it was better: 6.8 vs 9.6, n = 14).
+- **Raw vs final:**
+  - On HD recordings the raw estimate is now better than the final, because the prior still pulls a little.
+  - On the 848×480 clips the prior is what keeps the final reasonable.
+  - A calibrator that also knew recording quality could exploit this. It isn't done, because under C4 every clip is low-resolution, so a resolution feature would mislead the calibrator.
+- **Skin tone:** final MAE is within 0.9 bpm of the overall value for every skin tone.
 
 ### 6.4 Benchmark: same recordings, same front end
 `tools/benchmark_round1.py`. Textbook = one projection on the face-skin mask, rule-book band 0.7–3 Hz, no artefact regression, no fusion, peak of the window-averaged spectrum (the classical evaluation in rPPG-Toolbox, docs/13 §6).
@@ -188,8 +215,8 @@ What the sweep showed:
 | GREEN | 28.7 / 0.01 / 13 % | 35.5 / −0.07 / 9 % |
 | POS | 19.0 / 0.23 / 32 % | 21.9 / 0.40 / 18 % |
 | CHROM | 16.2 / 0.27 / 34 % | 17.5 / 0.34 / 27 % |
-| **Ours, raw** | 12.9 / **0.41** / **41 %** | 13.6 / **0.50** / 36 % |
-| **Ours, final** | **11.6** / 0.31 / 39 % | **12.5** / 0.36 / **40 %** |
+| **Ours v2, raw** | **11.7** / **0.51** / **43 %** | (v1: 13.6 / **0.50** / 36 %) |
+| **Ours v2, final** | **11.3** / 0.39 / 39 % | (v1: **12.5** / 0.36 / **40 %**) |
 
 - **Published context** (different data, so not directly comparable; docs/13 §6): POS on MMPD (low light, 320×240, darker skin) scores MAE 12.4 / r 0.18, and CHROM 13.7 / r 0.08. Our raw estimator reaches similar MAE with a much higher correlation, on data that is at least as hard (phone recordings, ward patients, spot labels).
 - **Deep models** (PhysNet, EfficientPhys) were not run. Doing so on these splits is the next benchmark step.
@@ -197,26 +224,29 @@ What the sweep showed:
 ### 6.5 Constraints (paired with the baseline on the same recordings)
 `tools/constraint_table.py`. Δ raw = change in raw MAE vs the baseline (95 % CI). Final = submitted estimate.
 
-**Train subset (76 recordings: 51 N, 25 AB; mean predictor 12.5):**
+**Train subset (76 recordings: 51 N, 25 AB; mean predictor 12.5), configuration v2:**
 
 | Condition | Raw MAE | Raw r | Δ raw [95 % CI] | Final MAE | Final within 10 |
 |---|---|---|---|---|---|
-| Baseline (original video) | 13.1 | 0.44 | — | 11.9 | 55 % |
-| **C4** 640×480 | 12.4 | 0.49 | −0.3 [−1.5, +0.7] | 12.0 | 53 % |
-| C4 320×240 (stress) | 13.7 | 0.47 | +0.6 [−0.7, +2.1] | 11.9 | 49 % |
-| **C1** 50 lux, fixed exposure | 13.2 | 0.51 | +0.1 [−1.7, +1.8] | 11.5 | 55 % |
-| C1 50 lux, auto exposure (stress) | 12.0 | 0.50 | −1.1 [−3.1, +0.5] | 10.9 | 62 % |
-| C1 25 lux | 13.2 | 0.48 | +0.1 [−1.9, +2.0] | 11.3 | 54 % |
-| C1 10 lux | 12.1 | 0.48 | −1.0 [−3.2, +1.2] | 10.5 | 57 % |
-| C1 5 lux | 15.9 | 0.32 | +2.8 [−1.2, +7.1] | 11.1 | 55 % |
-| **C5** video, 500 kbps, 10 fps | 17.0 | 0.17 | **+3.9 [+0.6, +7.5]** | 13.4 | 49 % |
-| C5 video, 250 kbps | 19.4 | 0.08 | +6.3 [+2.5, +10.4] | 13.7 | 46 % |
-| C5 video, 150 kbps | 18.1 | 0.04 | +5.0 [+0.8, +9.3] | 14.0 | 47 % |
-| C5 video, frame dropping instead of averaging | 20.7 | 0.05 | +7.6 [+3.6, +12.1] | 12.8 | 51 % |
-| C5 video with B-frames (stress) | 22.8 | 0.00 | +9.7 [+4.6, +14.8] | 13.1 | 50 % |
-| **C5 on-device** (10 Hz traces, 13 kbps) | 14.4 | 0.30 | +1.3 [−0.2, +3.3] | 11.9 | 57 % |
+| Baseline (original video) | 12.8 | 0.47 | — | 11.5 | 61 % |
+| **C4** 640×480 | 14.0 | 0.37 | +1.6 [−0.7, +4.0] | 11.7 | 58 % |
+| C4 320×240 (stress) | 16.6 | 0.22 | +3.8 [+1.3, +6.6] | 11.5 | 54 % |
+| **C1** 50 lux, fixed exposure | 12.2 | 0.52 | −0.5 [−2.1, +1.0] | **10.0** | 62 % |
+| C1 50 lux, auto exposure (stress) | 12.3 | 0.50 | −0.4 [−2.2, +1.2] | 11.4 | 59 % |
+| C1 25 lux | 12.5 | 0.48 | −0.2 [−2.5, +2.2] | 11.6 | 55 % |
+| C1 10 lux | 13.0 | 0.38 | +0.2 [−2.4, +3.0] | 10.9 | 58 % |
+| C1 5 lux | 16.7 | 0.24 | +3.9 [+0.4, +7.7] | 11.7 | 54 % |
+| **C5** video, 500 kbps, 10 fps | 18.6 | 0.07 | +5.8 [+1.9, +10.3] | 13.2 | 57 % |
+| C5 video, 250 kbps | 18.8 | 0.14 | +6.0 [+1.9, +10.4] | 13.8 | 49 % |
+| C5 video, 150 kbps | 16.9 | 0.19 | +4.1 [+0.5, +8.0] | 12.9 | 57 % |
+| C5 video, frame dropping instead of averaging | 18.8 | 0.10 | +6.0 [+2.0, +10.2] | 13.3 | 50 % |
+| C5 video with B-frames (stress) | 24.2 | −0.06 | +11.4 [+6.4, +16.7] | 13.6 | 51 % |
+| **C5 on-device** (10 Hz traces, 13 kbps) | 14.2 | 0.32 | +1.4 [−0.8, +3.8] | 11.8 | 58 % |
 
-**Test split (55 recordings; mean predictor 13.5):**
+- **v2 vs v1 on this subset (final MAE):** baseline 11.9 → 11.5, C1 11.5 → 10.0, C4 12.0 → 11.7, C5 13.4 → 13.2, on-device 11.9 → 11.8.
+- **Trade-off:** the raw estimate under C4 and C5 is a little worse with v2 (C4 12.4 → 14.0, C5 17.0 → 18.6). The track median follows the noisier low-resolution spectra. The submitted final estimate is not affected.
+
+**Test split (55 recordings; mean predictor 13.5), configuration v1:**
 
 | Condition | Raw MAE | Raw r | Δ raw [95 % CI] | Final MAE | Final r | Final within 10 |
 |---|---|---|---|---|---|---|
@@ -270,7 +300,7 @@ What the constraint tables show:
   - To be measured on hardware (docs/12).
 
 ### 6.7 Expected numbers on unseen recordings (e.g. the organizers' private set)
-These follow from the test split (subject-independent, run once). They assume recordings like the organizer data: 30 s phone clips at 40–60 cm.
+These follow from the test split (subject-independent, run once, configuration v1). They assume recordings like the organizer data: 30 s phone clips at 40–60 cm. v2 is expected to be about 0.3 bpm better on the final estimate and about 1 bpm better on the raw one (train validation), but this has not been tested on held-out data.
 
 | | Expected (test point estimate, 95 % CI of the MAE) |
 |---|---|
