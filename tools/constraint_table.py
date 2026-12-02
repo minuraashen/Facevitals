@@ -31,8 +31,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="train", choices=["train", "test"])
     ap.add_argument("--conditions", nargs="+", default=DEFAULT)
+    ap.add_argument("--tag", default="", help="read frozen_<condition>_<tag>.csv (candidate configuration)")
     a = ap.parse_args()
-    suf = "_withtest" if a.split == "test" else ""
+    suf = (f"_{a.tag}" if a.tag else "") + ("_withtest" if a.split == "test" else "")
     ev = REPO / "outputs" / "eval"
     base = pd.read_csv(ev / f"frozen_base{suf}.csv")
     base = base[(base.split == a.split) & base.pr_bpm.notna()]
@@ -60,7 +61,7 @@ def main():
                             f"{k}_agree5_with_base": float(np.mean(np.abs(g[est] - g[est + '_base']) <= 5))})
             rows.append(row)
     R = pd.DataFrame(rows)
-    R.to_csv(ev / f"constraints_table_{a.split}.csv", index=False)
+    R.to_csv(ev / f"constraints_table{'_' + a.tag if a.tag else ''}_{a.split}.csv", index=False)
     pd.set_option("display.width", 250)
     cols = ["condition", "stratum", "n", "raw_mae_base", "raw_mae", "raw_r", "raw_within5", "raw_delta",
             "raw_delta_lo", "raw_delta_hi", "final_mae", "final_r", "final_within10"]
