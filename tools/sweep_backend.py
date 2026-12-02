@@ -19,6 +19,7 @@ sys.path.insert(0, str(REPO))
 from facevitals import evaluation as ev, metrics  # noqa: E402
 
 BASE = dict(win_s=8.0, skin_floor=0.7)
+FZ = dict(BASE, regress_ridge=0.05, band_lo_hz=0.5, band_hi_hz=3.3, gop_comb="off")   # = config/round1_frozen.json
 VARIANTS = {
     "default": {},
     "combo1": BASE,
@@ -36,6 +37,11 @@ VARIANTS = {
     # filter edges outside the 40-180 bpm search range (0.65/3.0 Hz cost 4.7 dB at 40 bpm and 6 dB at 180 bpm)
     "frozen_wide": dict(BASE, regress_ridge=0.05, band_lo_hz=0.55, band_hi_hz=3.2),
     "frozen_wide2": dict(BASE, regress_ridge=0.05, band_lo_hz=0.5, band_hi_hz=3.3),
+    # peak selection (step 1 of the improvement plan), relative to the frozen configuration "fz"
+    **{name: dict(FZ, **o) for name, o in {
+        "fz": {}, "fz_geo": dict(fusion="geo"), "fz_h0.5": dict(harmonic_weight=0.5),
+        "fz_h0.25": dict(harmonic_weight=0.25), "fz_h1": dict(harmonic_weight=1.0), "fz_geo_h0.5": dict(fusion="geo", harmonic_weight=0.5), "fz_geo_h0.25": dict(fusion="geo", harmonic_weight=0.25),
+        "fz_win12": dict(win_s=12.0), "fz_win16": dict(win_s=16.0), "fz_win20": dict(win_s=20.0)}.items()},
     # textbook baselines (benchmark): one projection on the face-skin mask, rule-book band, no artefact
     # regression, no ROI fusion, clip HR = peak of the window-averaged spectrum
     **{f"plain_{mth}": dict(win_s=8.0, methods=(mth,), method_weights=(1.0,), rois=("skin",), regress=(),
