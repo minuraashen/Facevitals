@@ -1,0 +1,18 @@
+{
+  "description": "Parameters read from hybrid_model.pkl by static byte inspection (pickletools + raw float64 decode). The pickle was never unpickled.",
+  "source_file": "baselines/organizer_spo2/hybrid_model.pkl",
+  "source_bytes": 1409,
+  "sklearn_version_recorded": "1.9.1",
+  "pipeline": ["StandardScaler", "LinearRegression"],
+  "note": "This is NOT the VotingRegressor that ML.py saves; the producing script is not in the repository.",
+  "feature_names": ["RR_Red", "RR_Blue"],
+  "n_samples_seen": 111,
+  "scaler_mean": [0.366993288040355, 0.43599213448773466],
+  "scaler_var": [0.011107557398148112, 0.022727408028246257],
+  "scaler_scale": [0.10539239725021968, 0.1507561210307769],
+  "coef": [1.4624945221142012, -0.7861567774474347],
+  "intercept": 97.71171171171171,
+  "formula": "SpO2 = intercept + sum(coef[i] * (x[i] - scaler_mean[i]) / scaler_scale[i])",
+  "units": "percent SpO2",
+  "status": "Organizer baseline B0 for Round 2 comparison only. Not clinically validated. Not used by the Round 1 HR pipeline."
+}

@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "facevitals"
+version = "0.1.0"
+description = "Edge-first RGB facial-video vital sign estimation (IEEE SP Cup 2027). Research prototype, not a medical device."
+readme = "README.md"
+# Raspberry Pi OS Bookworm ships Python 3.11; keep that as the floor.
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26,<3",
+    "scipy>=1.11",
+    "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+# Face detection/landmarks and video I/O. Pin exact versions after Pi compatibility testing.
+vision = [
+    "opencv-python-headless>=4.9",
+    "mediapipe>=0.10",
+]
+# Submission export (.mat v7.3 is HDF5-based; v5 .mat cannot hold >2 GB of raw video).
+export = [
+    "h5py>=3.10",
+]
+dev = [
+    "pytest>=8",
+    "ruff>=0.5",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
