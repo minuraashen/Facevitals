@@ -1,4 +1,5 @@
 *.pdf
+!report/figures/*.pdf
 
 # Datasets: never commit videos or ground truth (size, organizer legal agreement, public licences).
 # Only the READMEs and .gitkeep placeholders are tracked.
