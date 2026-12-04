@@ -1,52 +1,25 @@
-# OS / editor
-.DS_Store
-.idea/
-.vscode/
-*.swp
+*.pdf
 
-# Python
+# Datasets: never commit videos or ground truth (size, organizer legal agreement, public licences).
+# Only the READMEs and .gitkeep placeholders are tracked.
+Dataset/**
+!Dataset/**/
+!Dataset/**/README.md
+!Dataset/**/.gitkeep
+Public_Datasets/**
+!Public_Datasets/**/
+!Public_Datasets/**/README.md
+!Public_Datasets/**/.gitkeep
+
+# Python caches
 __pycache__/
-*.py[cod]
-*.egg-info/
+
+# Local environment and generated outputs
 .venv/
-venv/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-build/
-dist/
+cache/
+outputs/
 
-# Licensed papers and the official document: keep local only
-docs/references/*.pdf
-
-# Human data and derived artifacts: never in Git
-datasets/raw/*
-datasets/processed/*
-!datasets/raw/.gitkeep
-!datasets/processed/.gitkeep
-outputs/*
-!outputs/.gitkeep
-*.mp4
-*.avi
-*.mov
-*.mkv
-*.mat
-*.h5
-*.hdf5
-*.npz
-
-# Model weights (store elsewhere; record hashes in configs)
-deployment/models/*
-!deployment/models/.gitkeep
-*.onnx
-*.pt
-*.pth
-*.ckpt
-*.tflite
-*.pkl
-*.joblib
-
-# Submission staging content (keep folder skeleton only)
-submissions/**/*
-!submissions/**/
-!submissions/**/.gitkeep
+# Submission outputs (contain organizer videos; never commit)
+Round1_Baseline/
+Round2_HR_SpO2/
+results*/

@@ -1,57 +1,94 @@
-# FaceVitals | IEEE SP Cup 2027
+# FaceVitals — IEEE SP Cup 2027
 
-Edge-first, RGB-only physiological measurement research. Round 1 estimates heart rate (HR); Round 2 adds SpO₂; Round 3 adds systolic and diastolic blood pressure (SBP/DBP). Raspberry Pi CPU inference is our chosen engineering target, not a mandatory platform in the supplied competition document.
+Contactless heart rate (Round 1; SpO₂ and BP in later rounds) from RGB face video. The approach is classical chrominance rPPG with artefact regression, Bayesian spectral fusion and tracking. Constraints addressed: **C1 low light, C4 low resolution, C5 low bandwidth**.
 
-Status: Phase 1 scaffolding. The repository has the package layout, typed data contracts with unit tests, and a Round 1 starting configuration. No estimator is implemented or benchmarked yet. Datasets, licensed PDFs and new model weights are never committed (see `.gitignore`). The only weights in Git are the organizer's starter files in `baselines/organizer_spo2/`.
+- Design and decision record: [docs/14_architecture.md](docs/14_architecture.md)
+- Rules, constraints, literature: [docs/README.md](docs/README.md)
 
-## Setup
-
-```bash
-conda activate myenv          # Python 3.12 dev environment (numpy, scipy, OpenCV, h5py, pytest)
-pip install -e ".[dev]"       # optional editable install; tests also run without it
-python -m pytest              # unit tests
+## Setup (once)
 ```
+py -3.14 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+The face model `models/face_landmarker.task` (MediaPipe, Apache-2.0) is included. It comes from https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task (SHA-256 `64184e22…0bc9ff`).
 
-The code targets Python ≥3.11 so it runs on Raspberry Pi OS Bookworm.
+## Run Round 1 (one main function: baseline + C1 + C4 + C5)
+```
+.venv\Scripts\python process_round1.py --input <video files or folders> --out results
+.venv\Scripts\python process_round1.py --split test --out Round1_Baseline      # our held-out recordings
+```
+From MATLAB: `process_round1('--input', 'target_video.mp4', '--out', 'results')`.
 
-## Start here
+The outputs follow docs/04:
+- one `Round1_<Condition>_<Constraint>.mat` per condition;
+- per recording, `target_video.mp4`, `reference_signal.csv` and `processed_output.csv`.
 
-1. Read [AGENTS.md](AGENTS.md) for Codex instructions.
-2. Read [Project plan](docs/PROJECT_PLAN.md) and [Dataset design](docs/DATASET_DESIGN.md).
-3. Review [architecture notes](docs/architecture/README.md), [edge diagram](docs/architecture/edge-runtime.svg), [development diagram](docs/architecture/dataset-development.svg), and their Mermaid sources.
-4. Put the official document and research papers in `docs/references/` locally; see [reference index](docs/references/README.md).
-5. Confirm the actual target Pi, dataset access, constraint choices and submission requirements before implementing.
-6. Implement the first milestone: offline and live shared frontend + GREEN/POS + HR evaluation, then profile on the Pi.
-7. Follow [Round 1 workplan](docs/ROUND1_WORKPLAN.md); record decisions in [DECISIONS.md](docs/DECISIONS.md).
+`processed_output.csv` has one row per second per condition: `hr_bpm` (tracked), `clip_hr_bpm` (final clip estimate), `clip_hr_raw_bpm` (physics only, no prior), `confidence` and `flags`.
 
-## Repository layout
+## Interactive app: recorded video or live camera
+The organizers evaluate with recorded videos **and** a live camera feed (training session, [docs/11](docs/11_video_intro_notes.md) §1). `app_round1.py` runs the same frozen pipeline frame by frame. A recorded video gives exactly the same result as `process_round1.py`.
+```
+.venv\Scripts\python app_round1.py                                  # start window: choose a video or the camera
+.venv\Scripts\python app_round1.py --video clip.mp4                  # recorded video, real-time playback
+.venv\Scripts\python app_round1.py --camera 0 --seconds 30           # live camera, 30 s session
+.venv\Scripts\python app_round1.py --video clip.mp4 --condition c1_50 --record   # under a constraint, record the screen
+```
+**What it shows:**
+- the face box and the measurement regions;
+- the pulse signal;
+- the spectrum of the latest 8 s window, with the reported HR marked;
+- the live HR (first value after 8 s, then every second) and its history;
+- at the end, the **final clip HR**, which is the scored number;
+- processing speed.
 
-| Directory | Responsibility |
+**Keys:** `q` stops, `p` pauses a video.
+
+**Outputs:** `outputs/app/<name>_<condition>_<time>/` holds `processed_output.csv` and `summary.json`. With `--record` it also holds the screen recording (`app_display.mp4`, usable as the demo video); for the camera, the raw session video (`target_video.mp4`).
+
+## Results (Round 1, configuration v2, held-out test split: 55 recordings)
+| | MAE (bpm) [95 % CI] | r | Within 5 / 10 bpm |
+|---|---|---|---|
+| Mean predictor | 13.5 [9.1, 18.8] | — | 27 / 44 % |
+| Textbook CHROM | 17.5 [12.7, 22.7] | 0.34 | 27 / 51 % |
+| **Ours, final** (`clip_hr_bpm`) | **12.4** [8.0, 17.6] | 0.38 | 33 / **64 %** |
+| Ours, raw physics | 12.7 [9.1, 17.0] | **0.59** | 33 / 60 % |
+
+Ours vs textbook CHROM: −5.1 bpm MAE, significant. Ours vs the mean predictor: −1.1, not significant. Train validation (238 recordings): final 11.3, raw 11.7 / r 0.51.
+
+Under constraints (same 55 recordings, final MAE):
+- C1 50 lux: 12.8;
+- C4 640×480: 12.4;
+- C5 video stream (500 kbps, 10 fps): 14.0;
+- C5 on-device mode: 12.8.
+
+Latency at ≤640 px input: about 11.5 ms per frame on one laptop core, and the first HR after 8 s.
+
+- **All final tables** (baselines, ablation, constraints, strata, latency): [docs/15](docs/15_final_results.md).
+- **Design details and limitations:** [docs/14 §6](docs/14_architecture.md#6-results).
+
+## Development workflow
+| Step | Command |
 |---|---|
-| `src/facevitals/acquisition/` | Live and recorded RGB frame sources, timestamps |
-| `src/facevitals/vision/` | Face detection, tracking, landmarks |
-| `src/facevitals/roi/` | Forehead/cheek masks and spatial averaging |
-| `src/facevitals/buffer/` | Bounded timestamped temporal buffers |
-| `src/facevitals/signal/` | Resampling, filtering and spectra |
-| `src/facevitals/rppg/classical/` | GREEN, POS, CHROM, ICA |
-| `src/facevitals/rppg/neural/` | Model-specific preprocessing and inference |
-| `src/facevitals/vitals/` | HR, future SpO₂ and BP estimators |
-| `src/facevitals/contracts.py` | Typed records shared by all modules (frames, tracks, ROI observations, windows, results) |
-| `src/facevitals/io/` | Shared readers and official submission export (.mat v7.3, CSV, MP4) |
-| `src/facevitals/degradation/` | Official C1/C4/C5/C7 constraint simulation recipes |
-| `baselines/organizer_spo2/` | Organizer starter code (SpO₂ baseline B0), kept unchanged for comparison |
-| `src/facevitals/quality/` | Image and physiological signal quality |
-| `src/facevitals/runtime/` | Scheduler, inference modes, output and logging |
-| `datasets/` | Adapters, manifests, split definitions; local raw/processed data |
-| `configs/` | Training and deployment settings |
-| `training/` | Offline GPU training and export |
-| `evaluation/` | Metrics, subgroup and cross-dataset evaluation |
-| `benchmarks/` | Target-device profiling |
-| `deployment/` | Raspberry Pi setup and local model artifacts |
-| `tests/` | Unit and integration tests |
-| `experiments/` | Reproducible experiment specifications |
-| `outputs/` | Local results (ignored) |
-| `submissions/` | Official-format export staging |
-| `docs/` | Design, roadmap, references |
+| Organise the organizer data | `python tools/organize_dataset.py --apply` (see Dataset/README.md) |
+| Frozen subject-independent splits | `python tools/make_splits.py` |
+| Cache front-end traces | `python tools/extract_traces.py --conditions base c4_640x480 c5 ...` |
+| Tune the back end (train only) | `python tools/sweep_backend.py` |
+| Validate (out-of-fold) and freeze | `python tools/freeze_round1.py` → `config/round1_frozen.json` |
+| Evaluate the frozen pipeline | `python tools/evaluate_frozen.py --conditions base c1_50 ...` (add `--report-test` once, at the end) |
+| Constraint vs baseline (paired) | `python tools/constraint_table.py --split train` (or `test`) |
+| Benchmark vs textbook POS/CHROM/GREEN | `python tools/benchmark_round1.py` (add `--report-test` once) |
+| Leave-one-out ablation (train OOF) | `python tools/ablation_round1.py` |
+| Main results table vs baselines | `python tools/final_results.py` |
+| Bland–Altman figures | `python tools/plot_bland_altman.py --split test` |
+| Latency per stage | `python tools/profile_latency.py --ids <video_ids> --conditions base c4_640x480` |
 
-Empty directories contain `.gitkeep` so Git retains them. Dependencies are declared in `pyproject.toml` (extras: `vision`, `export`, `dev`). Do not publish participant data, restricted papers, checkpoints or credentials.
+## Layout
+```
+facevitals/     package: video, constraints, extract (front end), roi, dsp, hr (back end), quality,
+                metrics, evaluation, pipeline, export, live (frame-by-frame engine for the app)
+app_round1.py   interactive app (recorded video or live camera)
+tools/          batch scripts (dataset organisation, splits, extraction, sweeps, evaluation, freezing)
+config/         frozen splits and Round 1 configuration
+models/         face landmarker model
+Dataset/, Public_Datasets/, cache/, outputs/, Round1_Baseline/   git-ignored (data and results)
+```
