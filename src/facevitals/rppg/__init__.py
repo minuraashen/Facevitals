@@ -1,1 +1,0 @@
-"""Pulse waveform extraction methods."""
