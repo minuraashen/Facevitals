@@ -21,7 +21,7 @@ When the rule book and slides disagree, the rule book wins unless the slide is a
 | 02 | [02_constraints_C1_C7.md](02_constraints_C1_C7.md) | Choosing / implementing / simulating constraints — **chosen: C1 + C4 + C5** |
 | 03 | [03_rounds_tasks_evaluation.md](03_rounds_tasks_evaluation.md) | Planning what each round must deliver and how it's scored |
 | 04 | [04_submission_format.md](04_submission_format.md) | Packaging files, `.mat` variables, naming, folders |
-| 05 | [05_datasets_and_ethics.md](05_datasets_and_ethics.md) | Picking data (**ours: organizer + public datasets, no own recordings**), licences, ethics |
+| 05 | [05_datasets_and_ethics.md](05_datasets_and_ethics.md) | Picking data (**ours: organizer data only, no own recordings**), licences, ethics |
 | 06 | [06_rules_timeline_contacts.md](06_rules_timeline_contacts.md) | Dates, team rules, prizes, travel, contacts, registration |
 | 07 | [07_matlab_simulink_workflow.md](07_matlab_simulink_workflow.md) | MathWorks workflow: offline → streaming → PIL → hardware |
 | 08 | [08_starter_code_analysis.md](08_starter_code_analysis.md) | Understanding `ML.py` / `App.py` (BioVision SpO₂ starter) |

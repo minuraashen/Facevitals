@@ -2,16 +2,15 @@
 
 "Pick **any one** route — and **document it clearly**." (Rule book §3; training slide.) All datasets used, provided or self-collected, must be clearly documented. Organizer Q&A: **any dataset can be used** (incl. UBFC-rPPG, PURE, VIPL-HR, MCD-rPPG, or own videos).
 
-> **Team decision (30 Nov 2026):** we will **not** record our own dataset. We use the **organizer dataset and/or public open-access datasets** (UBFC-rPPG Sets 1 & 2, rPPG-biases, and others if they help). IRB and consent paperwork is therefore not needed. We still need the organizer agreement and self-attestation form, and public-dataset licences, citations and a screen recording of the process.
-> Note: the slide says "Pick **any one** route", but the organizer Q&A says "any dataset can be used". If we combine the organizer dataset with public ones, document each source separately in the report.
+> **Team decision (30 Nov 2026, narrowed 4 Dec 2026):** we do **not** record our own dataset, and Round 1 uses **only the organizer dataset** (Route 1). No public dataset is used, so IRB and consent paperwork and public-dataset licences are not needed. We still need the organizer agreement and self-attestation form, and a screen recording of the process.
+> The zero-shot deep baselines (docs/15 Table 7) use checkpoints that others trained on PURE and UBFC-rPPG; we use those released models only, not the datasets.
 
 ## Where the data lives in our repo (set up 1 Dec 2026)
 - **Organizer data** → [`../Dataset/`](../Dataset/README.md): `Controlled/`, `Hospital/`, `LowLight/`, named `Subject{ID}_{SkinTone}_{Condition}_{Parameter}.ext` (rule book §3).
 - **The organizer dataset is the primary data** for tuning and evaluation: about 5 GB, South Indian subjects, the closest match to the private test set.
-- **Public data** → [`../Public_Datasets/`](../Public_Datasets/README.md): **only rPPG-biases** (Indian and Sierra Leonean subjects, Annexure 1), a skin-tone-matched check of the signal step. Implementation correctness is checked with synthetic traces and a reference POS implementation instead of UBFC.
-- UBFC-rPPG and MCD-rPPG are not used for now.
-- PURE, MMPD and BH-rPPG were dropped.
-- Both folders are git-ignored apart from their READMEs.
+- **Public data:** none. rPPG-biases was planned as a skin-tone check but was not needed: the organizer data already covers three skin tones. Implementation correctness is checked with synthetic traces and a reference POS implementation.
+- UBFC-rPPG, MCD-rPPG, PURE, MMPD and BH-rPPG are not used.
+- `Dataset/` is git-ignored apart from its READMEs.
 
 ## Route 1 — Organizer dataset (Sri Ramachandra)
 - Clinical recordings from **Sri Ramachandra Hospital, Tamil Nadu (Chennai), India**. Ethical clearance **IEC/23/FEB/177/08** already obtained.

@@ -90,5 +90,5 @@ app_round1.py   interactive app (recorded video or live camera)
 tools/          batch scripts (dataset organisation, splits, extraction, sweeps, evaluation, freezing)
 config/         frozen splits and Round 1 configuration
 models/         face landmarker model
-Dataset/, Public_Datasets/, cache/, outputs/, Round1_Baseline/   git-ignored (data and results)
+Dataset/, cache/, outputs/, Round1_Baseline/   git-ignored (data and results)
 ```
