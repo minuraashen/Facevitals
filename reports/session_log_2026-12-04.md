@@ -1,8 +1,8 @@
 # Session log: 2026-12-04
 
-Continues from `reports/session_log_2026-12-02.md`. The details are in `docs/DECISIONS.md` (D70–D75) and `docs/ROUND1_WORKPLAN.md`; if anything here disagrees with `DECISIONS.md`, `DECISIONS.md` is the source of truth.
+Continues from `reports/session_log_2026-12-02.md`. The details are in `docs/DECISIONS.md` (D70–D83) and `docs/ROUND1_WORKPLAN.md`; if anything here disagrees with `DECISIONS.md`, `DECISIONS.md` is the source of truth.
 
-All results are **development / validation evidence only**. The spent SRMC test split was not used. **Today's code changes are not committed.**
+All results are **development / validation evidence only**. The spent SRMC test split was not used. The webcam app and the C1 work are committed (`aad809a`, `9bff7bb`, `4a0dfe4`); **the evening's experiment code (D76–D83) is not committed** (see section 7).
 
 ---
 
@@ -11,7 +11,7 @@ All results are **development / validation evidence only**. The spent SRMC test 
 | Item | Status |
 |---|---|
 | Deployment default | **R0-CHROM**, frozen config unchanged |
-| Best method on original SRMC video | **F1-CHROM**: train 10.84 / r 0.47, val 11.30 / r 0.32 (unchanged) |
+| Best method on original SRMC video | **F1-CHROM**: train 10.84 / r 0.47, val 11.30 / r 0.32 (unchanged after four more experiments, D76–D83) |
 | C4 (low resolution) | Addressed (D69) |
 | **C1 (low light, simulated 50 lux)** | **Met on train, not confirmed on val (D75)** |
 | C5 (low bandwidth) | Evaluated, failing (D41/D52/D69) |
@@ -123,36 +123,80 @@ A stopped run can be rerun: finished clips are skipped, and workers only save co
 
 ---
 
-## 5. Uncommitted work (commit only when the user says so)
+## 5. Webcam app (committed in `4a0dfe4 UI`)
 
-- **Modified:**
-  - `docs/DECISIONS.md` (D70–D75)
-  - `docs/ROUND1_WORKPLAN.md`
-  - `src/facevitals/benchmarks/c1_lowlight.py`
-  - `src/facevitals/benchmarks/hr_2sr.py` (c1 / c1lin branches, GPU noise, optional moments)
-  - `src/facevitals/degradation/simulate.py`:
-    - `C1_DEFAULT_GAIN` = 50/2000;
-    - `low_light_linear` and `LowLightLinearGPU`.
-  - `src/facevitals/runtime/pipeline.py` (low-light mode hook in `FrontendStage`)
-  - `tests/unit/test_vision_detectors.py`
-- **New:**
-  - `src/facevitals/vision/lowlight.py`
-  - `tests/unit/test_lowlight.py`
-- Plus the earlier uncommitted items listed in the 2026-12-02 log. The previous "experiment" commits on this branch may already include some of them; check `git status`.
-- **Last unit run:** 460 passed, 2 xfailed; ruff clean.
+A live heart-rate viewer for testing F1-CHROM with the Mac webcam:
+
+```bash
+cd /Users/lahirujayaweera/projects/Facevitals
+/Users/lahirujayaweera/miniforge3/envs/myenv/bin/python -m facevitals.apps.live_hr
+```
+
+- Uses the frozen R0 runtime config with the full-face mask (`roi.ids=['full_skin']`), through the same `HrPipeline` as the offline evaluation.
+- Shows the camera view with the face box and the skin area used, the HR (only when the pipeline marks it valid; otherwise the reason, e.g. "Warming up", "No face"), the warm-up bar, the pulse waveform, a 2-minute trend, the session median and the frame rate.
+- Keys: Space start/pause, R reset, M mirror, Q quit. `--log session.csv` saves numbers only (no video).
+- Tested headless on a recorded UBFC clip (median 114.8 bpm vs reference 111.0); the webcam itself was not opened by the assistant.
+- Research prototype, not a medical device.
 
 ---
 
-## 6. Next options
+## 6. Accuracy experiments after C1 (D76–D83): none beat F1-CHROM
 
-1. **Decide the Round 1 constraint claims with the team:**
+From now on, experiments are **SRMC only** (user decision; no UBFC runs). Each was pre-registered before any code or data; SRMC train decides, val confirms.
+
+| Exp. | Idea (source) | SRMC train result vs F1-CHROM (10.84 / r 0.47) | Decision |
+|---|---|---|---|
+| **P4-1, D76–D77** | Artefact regression: background patches + head motion regressed out, ridge 0.05 (teammate's method) | Train not scored (frontend parity failed in 4 of 195 clips, max 0.35 DN). **Val:** 13.88 / r 0.04 vs 11.30 / 0.32, r significantly lower | Rejected |
+| **P4-2, D78–D79** | Peak selection: CHROM+POS spectral fusion, live Viterbi tracker, both (teammate's v2 readout) | 11.53 / 0.46; 11.15 / **0.52**; 11.61 / 0.51; none ≥ 0.5 bpm better | Stopped, val not run |
+| **P4-3, D80–D81** | High-HR underestimation: quality-weighted median; harmonic support | 11.12 / 0.49 (no fast-HR change); 22.23 / −0.09 (locks on half rate) | Stopped, val not run |
+| **P5-1, D82–D83** | Small learned model (PatchNet: 21 patches + F1, 25 k parameters, spectral loss on per-clip HR, 5-fold group CV inside train) | 13.62 / r 0.08, significantly worse | Stopped, val not run; no model kept |
+
+**Main diagnosis (D80, train only):**
+- Errors regress toward the middle: bias +7 bpm below 70, −17 at 100–115, −34 above 115 bpm. They are not half-rate errors.
+- In fast-HR windows the pulse is often **absent** from the signal (no peak at the true HR in 38–47 % of windows), so the remaining error is signal-limited, not a peak-picking problem.
+- SRMC labels are **one HR reading per clip** (no waveform), which limits what a learned model can learn: PatchNet mostly learned the training HR distribution.
+
+**Other notes:**
+- The teammate's artefact regression and v2 readout do not transfer to our pipeline (different detrend and readout). This doesn't contradict their own ablation.
+- Descriptive only, not a result: PatchNet + F1-CHROM spectral fusion 10.49 / r 0.46 (inconclusive vs F1-CHROM).
+- Two implementation issues were found and fixed before scoring:
+  - P4-1 crashed on missing background columns; fixed to the pre-registered rule.
+  - A launch-command quoting bug meant the first P4-1 launch ran nothing.
+- One synthetic-check gap was recorded rather than changed after the fact: the D80 harmonic test didn't cover the half-rate case.
+- **Run folders:**
+  - `outputs/benchmarks/hr_artefact/20261204-210315-ubfc`, `…212825-srmc-train` (not scored), `…212841-srmc-val`
+  - `outputs/benchmarks/hr_readout/20261204-213552-srmc-train`
+  - `outputs/benchmarks/hr_highhr/20261204-214232-srmc-train`
+  - `outputs/benchmarks/hr_patchnet/20261204-215523-srmc-train`
+- **Leftover data:** `outputs/artefact_refs/` (252 files, 25 MB, numbers only, no images) holds the P4-1 reference traces. It can be deleted, since P4-1 is rejected.
+
+**Recommendation:** freeze F1-CHROM as the method and move to the open Round 1 requirements (Pi profiling, constraint claims, packaging).
+
+---
+
+## 7. Uncommitted work (commit only when the user says so)
+
+- **Modified:** `docs/DECISIONS.md` (D76–D83), `docs/ROUND1_WORKPLAN.md` (rows for P4-1, P4-2, P4-3, P5-1).
+- **New:**
+  - `src/facevitals/rppg/classical/artefact.py`, `src/facevitals/benchmarks/hr_artefact.py`, `tests/unit/test_artefact.py` (P4-1)
+  - `src/facevitals/rppg/classical/readout.py`, `src/facevitals/benchmarks/hr_readout.py`, `tests/unit/test_readout.py` (P4-2)
+  - `src/facevitals/benchmarks/hr_highhr.py`, `tests/unit/test_readout_harmonic.py` (P4-3; functions added to `readout.py`)
+  - `src/facevitals/rppg/neural/patchnet.py`, `src/facevitals/benchmarks/hr_patchnet.py`, `tests/unit/test_patchnet.py` (P5-1)
+- All are rejected-method code kept so the results can be reproduced; none touches the runtime or the frozen config.
+- **Last unit run:** 481 passed, 2 xfailed; ruff clean.
+
+---
+
+## 8. Next options
+
+1. **Freeze F1-CHROM** as the Round 1 method (team decision; R0-CHROM is still the frozen deployment default).
+2. **Raspberry Pi CPU profiling** when hardware is available (an open requirement).
+3. **Decide the Round 1 constraint claims with the team:**
    - C4 (ours);
    - C1 (ours: train only, so wording matters; the teammate's C1 results also exist);
    - C5 (the teammate's on-device mode works; ours fails);
    - optionally a short C3 two-face demo.
-2. **Optional faster simulation pipeline** (enhancement on the GPU or at reduced size) if more C1/C5/C7 runs are planned.
-3. **Fair head-to-head with the teammate's pipeline,** given their per-clip predictions.
-4. **Raspberry Pi CPU profiling** when hardware is available (an open requirement).
-5. **Separate open items:**
-   - EfficientPhys licence review;
-   - submission packaging per the official PDF.
+4. **Fair head-to-head with the teammate's pipeline,** given their per-clip predictions.
+5. **Optional faster simulation pipeline** if more C1/C5/C7 runs are planned.
+6. **Separate open items:** EfficientPhys licence review (only if learned image models are revisited); submission packaging per the official PDF.
+7. **Housekeeping:** optionally delete `outputs/artefact_refs/` and the superseded `@c1` UBFC caches.
