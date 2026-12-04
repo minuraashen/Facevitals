@@ -1,0 +1,10 @@
+# Benchmark only (tools/deep_baselines/run_pretrained.py); not needed by the FaceVitals pipeline.
+# Tested with Python 3.10, torch 2.9 (CUDA 12.8), RTX 4050 Laptop GPU. CPU also works (slower).
+# Also needs a clone of https://github.com/ubicomplab/rPPG-Toolbox in external/rPPG-Toolbox (git-ignored).
+torch>=2.0
+numpy
+scipy
+pandas
+opencv-python
+einops
+timm
