@@ -3,7 +3,7 @@
 
 Fits two small things on train:
   (1) the population HR prior (mean, SD of train PR);
-  (2) the confidence calibrator P(|raw error| <= 10 bpm) from the single feature `peak_mass_raw`.
+  (2) the confidence calibrator P(|raw error| <= 10 bpm) from peak_mass_raw, win_consistency and motion_s (v3).
 Before freezing, it reports the 5-fold subject-grouped out-of-fold (OOF) validation of the final estimator:
 prior and calibrator are refitted without the held-out fold, so these numbers are honest validation results
 (criterion 2). Writes config/round1_frozen.json (loaded by facevitals.pipeline) and outputs/eval/cv_round1*.csv.
@@ -25,6 +25,7 @@ sys.path.insert(0, str(REPO))
 from facevitals import evaluation as ev, metrics   # noqa: E402
 from facevitals.config import BackEndConfig        # noqa: E402
 from facevitals.hr import CLIP_MODES, clip_from_spectra   # noqa: E402
+from facevitals.pipeline import clip_shrink         # noqa: E402
 from facevitals.quality import auroc, fit           # noqa: E402
 
 # chosen in tools/sweep_backend.py on train (docs/14 §6.2). Filter edges 0.5/3.3 Hz lie outside the 40-180 bpm
@@ -36,9 +37,13 @@ from facevitals.quality import auroc, fit           # noqa: E402
 # strength 0.75 (best mean final MAE over baseline, C1, C4, C5 on the train subset: 11.55 vs 12.21). Train OOF vs
 # the previous freeze: raw MAE -1.18 [-2.36, -0.11], r 0.41 -> 0.51; final 11.63 -> 11.31, r 0.31 -> 0.39.
 # Harmonic support and longer windows were worse (rejected).
+# v3 (2 Dec 2026, train only, docs/14 §6.8): the prior acts once at clip level (final = w*raw + (1-w)*mu, w = confidence)
+# instead of on every window, and the confidence uses three features. Train OOF vs v2: final MAE 11.31 -> 9.78,
+# dMAE -1.53 [-2.39, -0.74], r 0.39 -> 0.55; N <-> AB transfer 9.8 / 10.3 vs 11.2 / 11.5 (tools/compare_candidates.py).
+# v2 (window prior, gamma_max 0.75, peak_mass_raw only): config/round1_v2.json.
 BACKEND = dict(win_s=8.0, skin_floor=0.7, regress_ridge=0.05, band_lo_hz=0.5, band_hi_hz=3.3, gop_comb="off",
-               fusion="geo", clip_estimator="track_median")
-GATED = dict(feature=("peak_mass_raw",), tol_bpm=10.0, l2=1.0, gamma_max=0.75)
+               fusion="geo", clip_estimator="track_median", prior_mode="clip", shrink_k=1.0, shrink_keep=1.01)
+GATED = dict(feature=("peak_mass_raw", "win_consistency", "motion_s"), tol_bpm=10.0, l2=1.0, gamma_max=0.75)
 
 
 def fit_cal(df: pd.DataFrame):
@@ -61,10 +66,33 @@ def oof(df: pd.DataFrame, spectra: dict, backend: dict) -> pd.DataFrame:
         conf = cal.predict(df[te][list(GATED["feature"])].to_dict("records"))
         out.loc[te, "conf_oof"] = conf
         out.loc[te, "mean_pred_oof"] = mu
-        out.loc[te, "hr_final_oof"] = [clip_from_spectra(spectra[v][0], grid, mu, sd, GATED["gamma_max"] * (1 - c),
-                                                         mode, d.track_sigma_bpm, d.track_jump)
-                                       for v, c in zip(df[te].video_id, conf)]
+        out.loc[te, "hr_final_oof"] = final_estimates(df[te], conf, spectra, grid, mu, sd, d, mode)
     return out
+
+
+def final_estimates(rows: pd.DataFrame, conf, spectra: dict, grid, mu: float, sd: float, d: BackEndConfig, mode: str):
+    if d.prior_mode == "clip":           # v3: clip-level shrinkage of the physics estimate
+        return [clip_shrink(r, c, mu, d.shrink_k, d.shrink_keep) for r, c in zip(rows.hr_raw, conf)]
+    return [clip_from_spectra(spectra[v][0], grid, mu, sd, GATED["gamma_max"] * (1 - c), mode, d.track_sigma_bpm,
+                              d.track_jump) for v, c in zip(rows.video_id, conf)]
+
+
+def cross_group(df: pd.DataFrame, spectra: dict, backend: dict) -> pd.DataFrame:
+    """Transfer check: prior and calibrator fitted on one subject group (N or AB), applied to the other."""
+    grid = next(iter(spectra.values()))[1]
+    d = BackEndConfig(**{k: v for k, v in backend.items() if k in BackEndConfig.__dataclass_fields__})
+    mode = d.clip_estimator if d.clip_estimator in CLIP_MODES else "posterior"
+    rows = []
+    for a, b in (("N", "AB"), ("AB", "N")):
+        tr, te = df[df.group == a], df[df.group == b]
+        cal = fit_cal(tr)
+        conf = cal.predict(te[list(GATED["feature"])].to_dict("records"))
+        est = np.array(final_estimates(te, conf, spectra, grid, tr.pr_bpm.mean(), tr.pr_bpm.std(), d, mode))
+        s = metrics.summary(est, te.pr_bpm)
+        ok = (np.abs(te.hr_raw - te.pr_bpm) <= GATED["tol_bpm"]).values
+        rows.append(dict(fit_on=a, applied_to=b, n=len(te), mae=s["mae"], r=s["r"], within5=s["within5"],
+                         within10=s["within10"], auroc=auroc(conf, ok), weights=np.round(cal.w, 3).tolist()))
+    return pd.DataFrame(rows)
 
 
 def report(o: pd.DataFrame) -> pd.DataFrame:
@@ -96,8 +124,13 @@ def main():
     ap.add_argument("--set", nargs="*", default=[], help="back-end overrides key=value (with --cv-only, to compare)")
     ap.add_argument("--gamma-max", type=float, default=GATED["gamma_max"], help="prior strength for unconfident clips")
     ap.add_argument("--tag", default="", help="with --cv-only: suffix of the validation csv files")
+    ap.add_argument("--features", default=None, help="calibrator features, comma-separated (default: the v3 three)")
+    ap.add_argument("--cross-group", action="store_true", help="also report the N <-> AB transfer check")
+    ap.add_argument("--out", default=None, help="write the configuration here instead of config/round1_frozen.json")
     a = ap.parse_args()
     GATED["gamma_max"] = a.gamma_max
+    if a.features:
+        GATED["feature"] = tuple(a.features.split(","))
     backend = dict(BACKEND, **{k: ast.literal_eval(v) for k, v in (kv.split("=", 1) for kv in a.set)})
     m = ev.load_table("base", include_test=False)
     df, spectra = ev.run_all(m, backend, a.workers)
@@ -114,6 +147,10 @@ def main():
     print(R[["stratum", "estimator", "n", "mae", "rmse", "r", "within5", "within10", "chance_within5_p975"]]
           .round(2).to_string(index=False))
     print(f"confidence AUROC (OOF): {R.attrs['auroc']:.3f}")
+    if a.cross_group:
+        X = cross_group(df, spectra, backend)
+        X.to_csv(out_dir / f"cv_round1{tag}_crossgroup.csv", index=False)
+        print(X.round(3).to_string(index=False))
     if a.cv_only:
         return
     cal = fit_cal(df)
@@ -127,7 +164,7 @@ def main():
         trained_on=dict(videos=int(len(df)), groups=int(df.split_group.nunique()),
                         videos_per_group={k: int(v) for k, v in groups.items()}),
     )
-    path = REPO / "config" / "round1_frozen.json"
+    path = Path(a.out) if a.out else REPO / "config" / "round1_frozen.json"
     path.write_text(json.dumps(out, indent=2))
     print("wrote", path)
     print(json.dumps(out["backend"], indent=2), json.dumps(out["trained_on"]))

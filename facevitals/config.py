@@ -54,6 +54,11 @@ class BackEndConfig:
                                        # a peak must be present in most ROIs/methods to win)
     harmonic_weight: float = 0.0       # credit a candidate rate f with its 2nd-harmonic power at 2f
                                        # (wide-band spectrum, only below Nyquist); 0 = off
+    # where the confidence-gated population prior acts (pipeline.finalise)
+    prior_mode: str = "window"         # "window": prior^gamma on every window spectrum inside the track (v2)
+                                       # "clip": clip-level shrinkage, final = w*raw + (1-w)*mu, w = conf^shrink_k (v3)
+    shrink_k: float = 1.0              # "clip" mode: exponent of the confidence weight
+    shrink_keep: float = 1.01          # "clip" mode: confidence >= this keeps the raw estimate unchanged (>1: never)
 
 
 @dataclass

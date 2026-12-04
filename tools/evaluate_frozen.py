@@ -23,7 +23,9 @@ def main():
     ap.add_argument("--conditions", nargs="+", default=["base"])
     ap.add_argument("--report-test", action="store_true")
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--tag", default="", help="suffix of the output files (e.g. for a candidate configuration given by the environment variable FACEVITALS_FROZEN)")
     a = ap.parse_args()
+    tag = f"_{a.tag}" if a.tag else ""
     out = REPO / "outputs" / "eval"
     out.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -32,7 +34,7 @@ def main():
         if df.empty:
             print(cond, "no cached traces")
             continue
-        df.drop(columns=["trace"]).to_csv(out / f"frozen_{cond}{'_withtest' if a.report_test else ''}.csv", index=False)
+        df.drop(columns=["trace"]).to_csv(out / f"frozen_{cond}{tag}{'_withtest' if a.report_test else ''}.csv", index=False)
         for split in (["train", "test"] if a.report_test else ["train"]):
             d = df[df.split == split]
             mp = d.pr_bpm.mean() if split == "train" else df[df.split == "train"].pr_bpm.mean()
@@ -45,7 +47,7 @@ def main():
                                      **{k: s.get(k) for k in ("n", "mae", "rmse", "r", "bias", "loa_lo", "loa_hi", "within5", "within10")}))
         print(f"done {cond}: {len(df)} videos, errors={df['error'].notna().sum() if 'error' in df else 0}", flush=True)
     S = pd.DataFrame(rows)
-    S.to_csv(out / f"frozen_summary{'_test' if a.report_test else ''}.csv", index=False)
+    S.to_csv(out / f"frozen_summary{tag}{'_test' if a.report_test else ''}.csv", index=False)
     pd.set_option("display.width", 220)
     print(S[S.device == "all"].round(2).to_string(index=False))
 

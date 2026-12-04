@@ -1,12 +1,14 @@
 """Main results table of the frozen Round 1 pipeline vs the baselines (docs/15).
 
 Per split (train = out-of-fold validation, 238 recordings; test = held-out, 55 recordings), one row per method:
-mean predictor, textbook GREEN / POS / CHROM (tools/benchmark_round1.py), ours v1 and ours v2 (raw and final).
+mean predictor, textbook GREEN / POS / CHROM (tools/benchmark_round1.py), ours v1, v2 and v3 (raw and final).
+v2 and v3 share the raw physics estimate; they differ only in how the population prior is applied.
 Columns: MAE with 95 % CI, RMSE, r, bias, within 5 / 10 bpm, shuffled-label chance; then paired MAE differences.
 CIs resample subject groups (split_group), so repeated recordings of one person stay together.
 
-Inputs: outputs/eval/benchmark_comparison[_test]_clips.csv (baselines; v1 on test), cv_round1_abl_v1_clips.csv (v1 train), cv_round1_clips.csv (v2 train OOF),
-frozen_base_withtest.csv (v2 test, from tools/evaluate_frozen.py --report-test).
+Inputs: outputs/eval/benchmark_comparison[_test]_clips.csv (baselines; v1 on test), cv_round1_abl_v1_clips.csv (v1 train),
+cv_round1_v2_clips.csv (v2 train OOF), v2_test/frozen_base_withtest.csv (v2 test), cv_round1_clips.csv (v3 train OOF),
+frozen_base_withtest.csv (v3 test, from tools/evaluate_frozen.py --report-test).
 Usage: python tools/final_results.py      Writes outputs/eval/final_results.csv, final_results_paired.csv
 """
 from __future__ import annotations
@@ -25,29 +27,33 @@ EV = REPO / "outputs" / "eval"
 METHODS = [("mean_predictor", "Mean predictor (train mean)"), ("plain_green", "Textbook GREEN"),
            ("plain_pos", "Textbook POS"), ("plain_chrom", "Textbook CHROM"),
            ("v1_raw", "Ours v1, raw"), ("v1_final", "Ours v1, final"),
-           ("v2_raw", "Ours v2, raw"), ("v2_final", "Ours v2, final (submitted)")]
-PAIRS = [("v2_final", "mean_predictor"), ("v2_raw", "plain_chrom"), ("v2_final", "plain_chrom"),
-         ("v2_raw", "v1_raw"), ("v2_final", "v1_final")]
+           ("v2_raw", "Ours v2 / v3, raw"), ("v2_final", "Ours v2, final"),
+           ("v3_final", "Ours v3, final (submitted)")]
+PAIRS = [("v3_final", "mean_predictor"), ("v2_raw", "plain_chrom"), ("v3_final", "plain_chrom"),
+         ("v2_raw", "v1_raw"), ("v2_final", "v1_final"), ("v3_final", "v2_final"), ("v3_final", "v2_raw")]
 
 
 def load(split: str) -> pd.DataFrame:
     groups = pd.read_csv(EV / "frozen_base_withtest.csv")[["video_id", "split_group"]]
     if split == "train":
         b = pd.read_csv(EV / "benchmark_comparison_clips.csv")
-        v2 = pd.read_csv(EV / "cv_round1_clips.csv")[["video_id", "hr_raw", "hr_final_oof"]]
-        v2.columns = ["video_id", "v2_raw", "v2_final"]
+        v2 = pd.read_csv(EV / "cv_round1_v2_clips.csv")[["video_id", "hr_raw", "hr_final_oof"]]
+        v3 = pd.read_csv(EV / "cv_round1_clips.csv")[["video_id", "hr_final_oof"]]
     else:
         b = pd.read_csv(EV / "benchmark_comparison_test_clips.csv")
-        v2 = pd.read_csv(EV / "frozen_base_withtest.csv")
+        v2 = pd.read_csv(EV / "v2_test" / "frozen_base_withtest.csv")
         v2 = v2[v2.split == "test"][["video_id", "hr_raw", "hr_final"]]
-        v2.columns = ["video_id", "v2_raw", "v2_final"]
+        v3 = pd.read_csv(EV / "frozen_base_withtest.csv")
+        v3 = v3[v3.split == "test"][["video_id", "hr_final"]]
+    v2.columns = ["video_id", "v2_raw", "v2_final"]
+    v3.columns = ["video_id", "v3_final"]
     if split == "train":       # the train benchmark file was refreshed with v2; v1 comes from tools/ablation_round1.py
         v1 = pd.read_csv(EV / "cv_round1_abl_v1_clips.csv")[["video_id", "hr_raw", "hr_final_oof"]]
         v1.columns = ["video_id", "v1_raw", "v1_final"]
         b = b.drop(columns=["ours_raw", "ours_final"]).merge(v1, on="video_id")
     else:                      # the test benchmark file holds the v1 run of 2 Dec 2026
         b = b.rename(columns={"ours_raw": "v1_raw", "ours_final": "v1_final"})
-    return b.merge(v2, on="video_id").merge(groups, on="video_id")
+    return b.merge(v2, on="video_id").merge(v3, on="video_id").merge(groups, on="video_id")
 
 
 def group_ci(d: pd.DataFrame, x: np.ndarray, n_boot: int = 4000, seed: int = 0):

@@ -13,11 +13,11 @@
 - [ ] Request organizer dataset early (only listed source with **BP** ground truth)
 
 ## Round 1 — HR (deadline 6 Dec 2026 — extended from 30 Nov)
-- [x] Baseline HR pipeline (frozen v2, docs/14 §2):
+- [x] Baseline HR pipeline (frozen v3, docs/14 §2):
   - MediaPipe landmarks → full-skin mask + forehead + both cheeks → RGB traces;
   - CHROM 0.7 + POS 0.3 (GREEN as a textbook baseline), band-pass 0.5–3.3 Hz, search 40–180 bpm;
   - artefact regression, then geometric fusion;
-  - Viterbi track median with a confidence-gated prior.
+  - Viterbi track median, then a clip-level shrinkage toward the population mean weighted by a 3-feature confidence.
 - [x] Literature-backed defaults ([13](13_literature_review.md)), final choices measured on train (docs/15 Table 3): CHROM primary (POS alone was worse) + POS/GREEN comparisons; ROI = full-skin mask + forehead + both malar (cheek) regions from the MediaPipe mesh, landmarks smoothed; fixed exposure; enhancement for face detection only (never the signal path); SNR quality index (HR±6 bpm + harmonic, harmonic clipped below Nyquist at 10 fps)
 - [x] C1/C4/C5 degradation curves, not just single points (333/167/67/50/33 lux; 640×480/320×240; 500/250/150 kbps at 10 fps; docs/14 §6.5)
 - [x] Handles no-face frames gracefully (no-face video → `NO_SIGNAL`, tested 2 Dec 2026)

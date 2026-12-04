@@ -45,21 +45,21 @@ The organizers evaluate with recorded videos **and** a live camera feed (trainin
 
 **Outputs:** `outputs/app/<name>_<condition>_<time>/` holds `processed_output.csv` and `summary.json`. With `--record` it also holds the screen recording (`app_display.mp4`, usable as the demo video); for the camera, the raw session video (`target_video.mp4`).
 
-## Results (Round 1, configuration v2, held-out test split: 55 recordings)
+## Results (Round 1, configuration v3, held-out test split: 55 recordings)
 | | MAE (bpm) [95 % CI] | r | Within 5 / 10 bpm |
 |---|---|---|---|
 | Mean predictor | 13.5 [9.1, 18.8] | — | 27 / 44 % |
 | Textbook CHROM | 17.5 [12.7, 22.7] | 0.34 | 27 / 51 % |
-| **Ours, final** (`clip_hr_bpm`) | **12.4** [8.0, 17.6] | 0.38 | 33 / **64 %** |
+| **Ours, final** (`clip_hr_bpm`) | **11.2** [7.3, 16.2] | 0.50 | **40 / 69 %** |
 | Ours, raw physics | 12.7 [9.1, 17.0] | **0.59** | 33 / 60 % |
 
-Ours vs textbook CHROM: −5.1 bpm MAE, significant. Ours vs the mean predictor: −1.1, not significant. Train validation (238 recordings): final 11.3, raw 11.7 / r 0.51.
+Ours vs textbook CHROM: −6.3 bpm MAE, significant. Ours vs the mean predictor: −2.2 on test (not significant), −2.8 on train validation (significant). Train validation (238 recordings): final 9.8 / r 0.55, raw 11.7 / r 0.51. The test split has been run three times (v1, v2, v3), each after freezing on train.
 
 Under constraints (same 55 recordings, final MAE):
-- C1 50 lux: 12.8;
-- C4 640×480: 12.4;
-- C5 video stream (500 kbps, 10 fps): 14.0;
-- C5 on-device mode: 12.8.
+- C1 50 lux: 12.9;
+- C4 640×480: 11.7;
+- C5 video stream (500 kbps, 10 fps): 14.1;
+- C5 on-device mode: 11.5.
 
 Latency at ≤640 px input: about 11.5 ms per frame on one laptop core, and the first HR after 8 s.
 

@@ -1,14 +1,18 @@
 """End-to-end HR for one video under one condition, with the frozen Round 1 configuration.
 
-Final clip HR = median of the Viterbi track over the per-window spectra, each multiplied by a confidence-gated
-population prior N(mu, sd)^gamma, gamma = gamma_max * (1 - confidence) (frozen v2: clip_estimator="track_median",
-gamma_max 0.75). Confident clips keep the physics estimate; clips whose spectrum
-shows no clear pulse lean toward the population HR instead of returning an arbitrary peak (docs/14 §6).
-The raw physics estimate (gamma = 0) is always reported alongside.
+Raw clip HR = median of the Viterbi track over the per-window spectra (physics only, always reported).
+Final clip HR (frozen v3, BackEndConfig.prior_mode = "clip"): the raw estimate shrunk toward the population mean
+once, at clip level, final = w*raw + (1-w)*mu with w = confidence^shrink_k (shrink_k 1; see clip_shrink). The
+confidence is a calibrated P(|raw error| <= 10 bpm) from peak mass, window consistency and head motion per second.
+Confident clips keep the physics estimate; clips whose spectrum shows no clear pulse lean toward the population HR
+instead of returning an arbitrary peak (docs/14 §6).
+v2 ("window" mode, config/round1_v2.json): every window spectrum inside the track is multiplied by the prior
+N(mu, sd)^gamma, gamma = gamma_max * (1 - confidence).
 """
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import replace
 from pathlib import Path
 
@@ -22,8 +26,10 @@ from .quality import Calibrator
 FROZEN = REPO / "config" / "round1_frozen.json"
 
 
-def load_frozen(path: Path = FROZEN):
-    """Returns (Config, Calibrator | None, gamma_max)."""
+def load_frozen(path: Path | None = None):
+    """Returns (Config, Calibrator | None, gamma_max). The environment variable FACEVITALS_FROZEN can point to a
+    candidate configuration (evaluated on train before it replaces the frozen one)."""
+    path = Path(path or os.environ.get("FACEVITALS_FROZEN") or FROZEN)
     cfg = Config()
     cal, gmax = None, 0.0
     if path.exists():
@@ -36,18 +42,35 @@ def load_frozen(path: Path = FROZEN):
     return cfg, cal, gmax
 
 
+def shrink_weight(conf: float, k: float, keep: float) -> float:
+    """Weight of the physics estimate in clip-level shrinkage ("clip" prior mode)."""
+    conf = float(np.clip(conf, 0.0, 1.0))
+    return 1.0 if conf >= keep else conf ** k
+
+
+def clip_shrink(raw: float, conf: float, mu: float, k: float, keep: float) -> float:
+    """Clip HR = w*raw + (1-w)*mu: an uncertain physics estimate is pulled toward the population mean once, at clip
+    level, instead of letting the prior steer every window of the track (which drags confident low / high rates)."""
+    w = shrink_weight(conf, k, keep)
+    return float(w * raw + (1.0 - w) * mu)
+
+
 def finalise(res: HRResult | None, cfg: Config, cal: Calibrator | None, gmax: float) -> HRResult | None:
     """Apply the calibrated confidence and the confidence-gated prior to a back-end result."""
     if res is None:
         return None
     if cal is not None:
         res.confidence = float(cal.predict(res.features)[0])
-        gamma = gmax * (1.0 - res.confidence)
         b = cfg.back
-        mode = b.clip_estimator if b.clip_estimator in CLIP_MODES else "posterior"
-        res.clip_hr = clip_from_spectra(res.window_spectra, res.grid, b.prior_mu, b.prior_sd, gamma, mode,
-                                        b.track_sigma_bpm, b.track_jump)
-        res.features["prior_gamma_used"] = gamma
+        if b.prior_mode == "clip":
+            res.clip_hr = clip_shrink(res.clip_hr_raw, res.confidence, b.prior_mu, b.shrink_k, b.shrink_keep)
+            res.features["prior_weight_used"] = 1.0 - shrink_weight(res.confidence, b.shrink_k, b.shrink_keep)
+        else:
+            gamma = gmax * (1.0 - res.confidence)
+            mode = b.clip_estimator if b.clip_estimator in CLIP_MODES else "posterior"
+            res.clip_hr = clip_from_spectra(res.window_spectra, res.grid, b.prior_mu, b.prior_sd, gamma, mode,
+                                            b.track_sigma_bpm, b.track_jump)
+            res.features["prior_gamma_used"] = gamma
         if res.confidence < 0.5:
             res.flags.append("LOW_CONF")
     return res

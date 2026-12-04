@@ -334,6 +334,8 @@ def estimate(tr: dict, cfg: BackEndConfig, keep_bvp: bool = True) -> HRResult | 
         track_sd=float(np.std(track)),
         win_consistency=float(np.mean(np.abs(wpeak[use] - clip_raw) <= 5)),
         motion_px=float(np.median(np.abs(np.diff(Mo[:, :2], axis=0)).sum(1)) / (np.nanmedian(Mo[:, 2]) + 1e-9)),
+        # head motion per second (face-size units/s): independent of resolution AND frame rate (C4, C5)
+        motion_s=float(np.median(np.abs(np.diff(Mo[:, :2], axis=0)).sum(1)) / (np.nanmedian(Mo[:, 2]) + 1e-9) * fs),
         duration=float(dur), fs=fs, valid_frac=info["valid_frac"], face_frac=info["face_frac"],
         n_windows=int(use.sum()), gop_period=info["gop_period"] or 0,
     )
