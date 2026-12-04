@@ -1,0 +1,42 @@
+# Round 1 classical HR pipeline: starting configuration.
+# Values are initial design choices from docs/PROJECT_PLAN.md, NOT tuned or measured.
+# Any change used in a reported result must be versioned (bump config_version).
+config_version: "r1-classical-0.1"
+
+acquisition:
+  expected_color_order: RGB          # OpenCV sources must convert via Frame.from_bgr
+  baseline_min_fps: 30               # official Task 1 baseline
+  constrained_fps: 10                # official C5
+  min_supported_fps: 6.0             # Nyquist floor for 3 Hz (official document); below -> unsupported_sampling
+
+vision:
+  detector_input_max_side: 320       # detection at reduced resolution, mapped back to native
+  detect_every_n_frames: 10
+  redetect_on_track_loss: true
+  target_designation: largest_central_at_start   # C3: alternatives operator_select
+  landmark_model: mediapipe_face_mesh_468        # candidate; confirm Pi CPU speed
+
+roi:
+  ids: [forehead, left_cheek, right_cheek]       # subject's anatomical left/right
+  min_valid_pixels: 50
+  min_visibility: 0.5
+
+buffer:
+  observation_window_s: 20           # compare 10 / 20 / 30 s
+  max_gap_s: 0.5                     # longer gap -> reset affected buffers
+  reset_on_target_change: true
+
+rppg:
+  methods: [green, pos]              # CHROM, ICA follow after these are evaluated
+  pos_window_s: 1.6                  # Wang et al. 2017 (l = 32 at 20 fps)
+
+hr:
+  band_hz: [0.7, 3.0]                # 42-180 bpm, official document
+  update_interval_s: 1.0
+  spectral_method: welch             # periodogram / FFT peak to compare
+  output_range_bpm: [40, 180]
+
+quality:
+  # Thresholds must be fit on development/validation data only, then frozen.
+  spectral_snr_min: null
+  roi_agreement_min: null
