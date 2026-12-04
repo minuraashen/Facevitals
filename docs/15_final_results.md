@@ -22,6 +22,7 @@ Regenerate:
 | 4 | `tools/constraint_table.py --split train` / `--split test` | — |
 | 5 | `tools/evaluate_frozen.py --report-test` | — |
 | 6 | `tools/profile_latency.py` | — |
+| 7 | `tools/deep_baselines/run_pretrained.py` (torch env + rPPG-Toolbox clone), then `tools/deep_baselines/summarize.py` | `outputs/eval/deep/deep_results.csv` |
 
 ## Table 1 — Main results: ours vs baselines
 
@@ -58,11 +59,12 @@ How to read the table:
 | v3 final − v3 raw | −1.9 [−3.0, −0.9] | −1.5 [−3.9, +0.7] | The final estimate now improves on raw |
 | v2 raw − v1 raw | −1.2 [−2.4, −0.1] | −0.9 [−2.8, +0.8] | Better (significant on train) |
 | v2 final − v1 final | −0.3 [−1.1, +0.5] | −0.1 [−1.1, +0.9] | Equal within noise |
+| v3 final − best pretrained deep model (FactorizePhys, UBFC; Table 7) | −2.7 [−4.4, −1.1] | −2.0 [−5.9, +1.6] | Significant on train; on test better, not significant |
 
 **Summary:**
 - On held-out recordings v3 confirms the train result: final MAE 12.4 → 11.2, r 0.38 → 0.50, within 5 33 → 40 %, within 10 64 → 69 %.
 - With v3 the final estimate is better than raw. Under v2 it gained MAE but lost correlation (0.59 → 0.38).
-- Ours beats every textbook method by about 5–6 bpm.
+- Ours beats every textbook method by about 5–6 bpm, and every pretrained deep model (Table 7).
 - Against always answering the population mean: significantly better on train (−2.8), better but not significant on the 55 test recordings (−2.2, CI up to +0.4).
 
 ## Table 3 — Ablation: remove one component from v3 (train out-of-fold, 238 recordings)
@@ -234,6 +236,53 @@ One laptop core (Intel 13th-gen mobile), measured 2 Dec 2026, docs/14 §6.6.
 | Raspberry Pi estimate (extrapolated, not measured) | Pi 4: 10 fps on ≈ 1.3 cores; Pi 5: 30 fps on ≈ 1.1 cores |
 
 v3 changes only the final shrinkage step, a few arithmetic operations per clip, so the latency is the same as v2.
+
+## Table 7 — Pretrained deep models, zero-shot (same recordings)
+Seven published deep rPPG models from rPPG-Toolbox [ubicomplab/rPPG-Toolbox], with the released checkpoints trained on **PURE** and on **UBFC-rPPG**. They were used unchanged: nothing was trained, fine-tuned or tuned on the organizer data. The protocol was fixed before the run (`tools/deep_baselines/run_pretrained.py`, 4 Dec 2026).
+
+**Protocol:**
+- **Input:** our own front end's tracked face box (the same face detection as ours and the textbook rows), made square and enlarged 1.5×, with frames resampled to 30 fps.
+  - The toolbox default instead takes a Haar box from the first frame only. Our clips include exercise and head motion, so the tracked box gives the models their best chance.
+- **Model settings:** each model's own toolbox inference configuration (input size, normalisation, chunk length).
+- **HR:** the toolbox post-processing, a periodogram peak over the whole clip in 0.6–3.3 Hz.
+- **Recordings:** 237 train and 55 test.
+  - One train clip, S_N41_Resting, has about 2.5 s of usable face, which is shorter than one model chunk (4–6 s), so the models give no output for it.
+  - All rows below, ours included, use the same 292 recordings.
+- **Hardware:** NVIDIA RTX 4050 Laptop GPU, about 1 h for all 292 recordings × 14 models.
+
+| Model (checkpoint) | Params | Train MAE [95 % CI] | Train r | **Test MAE [95 % CI]** | Test r | Test within 5 / 10 | Test bias | Test Δ vs v3 final [95 % CI] |
+|---|---|---|---|---|---|---|---|---|
+| Mean predictor | — | 12.5 [11.1, 14.0] | — | 13.5 [9.1, 18.8] | — | 27 / 44 % | −4.1 | +2.2 [−0.4, +5.0] |
+| Textbook CHROM | — | 16.3 [14.0, 18.6] | 0.27 | 17.5 [12.7, 22.7] | 0.34 | 27 / 51 % | −11.2 | **+6.3** [+3.3, +9.3] |
+| DeepPhys (PURE) | 2.2 M | 27.9 [24.7, 31.0] | 0.02 | 34.5 [26.7, 42.5] | −0.11 | 7 / 15 % | −33.6 | **+23.2** [+17.5, +28.8] |
+| DeepPhys (UBFC) | 2.2 M | 26.8 [23.4, 30.1] | −0.04 | 29.4 [22.1, 37.0] | −0.02 | 22 / 27 % | −28.0 | **+18.2** [+11.8, +24.4] |
+| TS-CAN (PURE) | 2.2 M | 26.4 [23.5, 29.3] | −0.09 | 27.0 [21.1, 32.6] | 0.06 | 15 / 18 % | −22.4 | **+15.7** [+10.9, +20.2] |
+| TS-CAN (UBFC) | 2.2 M | 24.3 [21.0, 27.5] | −0.09 | 26.5 [19.5, 33.9] | 0.07 | 20 / 24 % | −25.0 | **+15.3** [+10.0, +20.6] |
+| EfficientPhys (PURE) | 2.2 M | 25.1 [21.7, 28.5] | −0.09 | 26.4 [18.7, 34.8] | 0.08 | 20 / 25 % | −24.4 | **+15.2** [+9.5, +20.4] |
+| EfficientPhys (UBFC) | 2.2 M | 22.8 [20.2, 25.3] | 0.03 | 27.2 [20.2, 34.9] | −0.03 | 16 / 29 % | −23.0 | **+16.0** [+11.0, +21.3] |
+| PhysNet (PURE) | 0.8 M | 21.6 [19.2, 24.0] | 0.06 | 25.1 [19.4, 30.9] | −0.05 | 16 / 24 % | −18.5 | **+13.8** [+9.9, +17.8] |
+| PhysNet (UBFC) | 0.8 M | 18.6 [16.6, 20.6] | 0.07 | 20.5 [14.3, 27.1] | −0.17 | 27 / 42 % | +0.6 | **+9.2** [+4.4, +14.1] |
+| PhysFormer (PURE) | 7.4 M | 26.9 [24.0, 30.0] | −0.06 | 30.8 [24.0, 37.8] | −0.09 | 16 / 25 % | −5.1 | **+19.6** [+12.0, +26.7] |
+| PhysFormer (UBFC) | 7.4 M | 16.4 [14.8, 18.1] | 0.09 | 15.2 [11.6, 19.4] | 0.22 | 25 / 45 % | −1.5 | **+4.0** [+0.4, +7.8] |
+| RhythmFormer (PURE) | 3.3 M | 23.7 [20.7, 26.5] | 0.10 | 27.1 [21.3, 33.2] | −0.08 | 15 / 20 % | −17.5 | **+15.8** [+10.9, +20.5] |
+| RhythmFormer (UBFC) | 3.3 M | 17.9 [15.6, 20.3] | 0.15 | 17.5 [13.4, 22.1] | 0.36 | 18 / 36 % | +3.7 | **+6.3** [+0.4, +12.4] |
+| FactorizePhys (PURE) | 0.05 M | 13.5 [11.6, 15.5] | 0.30 | 13.1 [9.7, 17.3] | 0.47 | 38 / 56 % | −2.4 | +1.9 [−2.0, +6.2] |
+| FactorizePhys (UBFC) — best deep | 0.05 M | 12.5 [10.9, 14.0] | 0.43 | 13.3 [9.8, 17.6] | 0.44 | **42** / 56 % | −3.3 | +2.0 [−1.6, +5.9] |
+| Ours v3, raw | — | 11.7 [10.1, 13.4] | 0.50 | 12.7 [9.1, 17.0] | **0.59** | 33 / 60 % | −6.0 | +1.5 [−0.7, +3.9] |
+| **Ours v3, final** | 5 numbers | **9.8** [8.6, 11.0] | **0.55** | **11.2** [7.3, 16.2] | 0.50 | 40 / **69 %** | −6.4 | 0 |
+
+The train columns use the 237 recordings and v3's out-of-fold values. The paired Δ (positive = deep model worse) resamples subject groups; **bold** = the CI excludes 0. On train, every deep model is significantly worse than v3 final (smallest gap: FactorizePhys UBFC, +2.7 [+1.1, +4.4]).
+
+**Findings:**
+- **No pretrained model beats ours.** Twelve of 14 are significantly worse than v3 final on test, and 11 of 14 are no better than the textbook CHROM baseline. The best, FactorizePhys, is on par with ours on test (+1.9 / +2.0, CIs include 0) but significantly worse on train, and it is no better than the mean predictor.
+- **Most models lock onto low frequencies.** DeepPhys, TS-CAN and EfficientPhys put 14–31 % of their estimates below 50 bpm (reference: 0.7 %), which gives biases of −17 to −34 bpm. The likely cause is head and body motion, plus the ward lighting and phone compression, none of which appear in PURE or UBFC-rPPG.
+- **Training data matters more than architecture.** The UBFC checkpoints beat the PURE ones for all 7 models on train and 5 of 7 on test (PhysFormer: 30.8 → 15.2 on test). UBFC-rPPG has more natural lighting and pulse-rate variation.
+- **Small and constrained wins.** FactorizePhys (52 k parameters, a matrix-factorisation attention) generalises best. This agrees with our design choice: on 100 subjects with spot labels, a strong physics prior beats a large learned model.
+- **Criterion 4:** the deep models need 0.05–7.4 M parameters and a GPU (0.1–0.4 s per 30 s clip on an RTX 4050, after cropping). Ours fits 5 numbers and runs on one CPU core in real time.
+
+**Caveats:**
+- **Zero-shot by design.** Fine-tuning on the organizer data is not possible within the rules: there is no PPG waveform, only one spot reading per clip.
+- **Whole chunks only.** The models see whole chunks only: the last 0–6 s of each clip are dropped, as in the toolbox.
 
 ## Expected numbers on unseen recordings
 These are the v3 test point estimates, for recordings like the organizer data. The test split has now been seen three times, so treat them as slightly optimistic. The train OOF value (9.8) and the test value (11.2) bracket the expectation.

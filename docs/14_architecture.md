@@ -27,7 +27,7 @@ B's learned arbiter was not adopted: it measured no gain beyond the label prior.
 - the classical methods were *more robust* than deep ones in low light ([25], docs/13 §8);
 - Criterion 4 (complexity) favours classical methods.
 
-Deep models stay an option for later rounds (docs/13 §6–7).
+Measured afterwards: seven pretrained deep models (rPPG-Toolbox, zero-shot) all scored worse than ours on the organizer data (§6.4, docs/15 Table 7). Deep models stay an option for later rounds (docs/13 §6–7).
 
 ## 2. Pipeline
 
@@ -262,7 +262,19 @@ What the sweep showed:
 | **Ours v3, final** | **9.8** / 0.55 / 34 % | **11.2** / 0.50 / **40 %** (within 10: 69 %) |
 
 - **Published context** (different data, so not directly comparable; docs/13 §6): POS on MMPD (low light, 320×240, darker skin) scores MAE 12.4 / r 0.18, and CHROM 13.7 / r 0.08. Our raw estimator reaches similar MAE with a much higher correlation, on data that is at least as hard (phone recordings, ward patients, spot labels).
-- **Deep models** (PhysNet, EfficientPhys) were not run. Doing so on these splits is the next benchmark step.
+- **Pretrained deep models, zero-shot** (docs/15 Table 7). Setup: seven rPPG-Toolbox models (DeepPhys, TS-CAN, EfficientPhys, PhysNet, PhysFormer, RhythmFormer, FactorizePhys), with the checkpoints trained on PURE and on UBFC-rPPG, fed our tracked face box. They ran on 292 of the 293 recordings: one 5 s clip is shorter than a model chunk.
+
+  | Method | Train MAE / r (237) | **Test** MAE / r (55) |
+  |---|---|---|
+  | Best deep: FactorizePhys (UBFC) | 12.5 / 0.43 | 13.3 / 0.44 |
+  | PhysFormer (UBFC) | 16.4 / 0.09 | 15.2 / 0.22 |
+  | RhythmFormer (UBFC) | 17.9 / 0.15 | 17.5 / 0.36 |
+  | PhysNet (UBFC) | 18.6 / 0.07 | 20.5 / −0.17 |
+  | DeepPhys, TS-CAN, EfficientPhys (both checkpoints) | 23–28 / ≈ 0 | 26–35 / ≈ 0 |
+  | **Ours v3, final** | **9.8 / 0.55** | **11.2 / 0.50** |
+
+  - No deep model beats ours: 12 of 14 are significantly worse on test, and all 14 on train.
+  - Most deep models lock onto low frequencies (motion), with biases of −17 to −34 bpm.
 
 ### 6.5 Constraints (paired with the baseline on the same recordings)
 `tools/constraint_table.py`. Configuration v3 (raw is the same as v2; v2 final numbers in docs/15 Table 4 and `outputs/eval/v2_test/`).
@@ -387,7 +399,6 @@ What drives the spread:
 3. **High HR is underestimated** (e.g. S_N62 Task 2/3: reference 134–135, estimate 85–89). v3 removed the low-HR penalty of the prior but not this one: above 100 bpm the reference is mostly not among the top spectral peaks (train: 66 % of clips). Candidates for Round 2: task-aware windows, motion-robust projections for exercise clips, and a confidence that can tell a true high-HR peak from noise.
 4. **C5 video compression** removes most of the pulse; the on-device mode is the mitigation.
 5. **Next:**
-   - pretrained deep baselines (rPPG-Toolbox) on these splits;
    - measuring latency on a Raspberry Pi;
    - a forward-only tracker for live mode;
    - reusing the same front end and traces for SpO₂ (Round 2).
