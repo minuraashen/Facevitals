@@ -4,7 +4,7 @@
     python -m facevitals.benchmarks.c1_lowlight --dataset srmc --split val
     python -m facevitals.benchmarks.c1_lowlight --dataset ubfc
 
-Frontend on the ``c1`` frames (official recipe, ``degradation.simulate.low_light``) into the D54
+Frontend on the C1 frames (D73: ``degradation.simulate.low_light_linear``, with the D71 low-light mode) into the D54
 cache (``outputs/roi_cache_2sr``, ``<clip>@c1``), then the D65 replay for baseline and c1 (F1 and R0
 from one harness; parity required). Rules: D70 (fixed). Labels are used for scoring only; the spent
 SRMC test split is never used.
@@ -13,6 +13,7 @@ SRMC test split is never used.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import sys
@@ -26,18 +27,21 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from facevitals.benchmarks.hr_2sr import CACHE_ROOT, IDS, R0_CFG, _cmp, _moments_file, frontend_clip
+from facevitals.benchmarks.hr_2sr import CACHE_ROOT, IDS, R0_CFG, _cmp, frontend_clip
 from facevitals.benchmarks.hr_asf import replay
 from facevitals.benchmarks.hr_baseline import _clips
 from facevitals.benchmarks.hr_spatial import DATA_ROOTS
 from facevitals.datasets.records import read_manifest
+from facevitals.degradation.simulate import C1_LIN
 from facevitals.evaluation import paired_metrics
 from facevitals.runtime import apply_overrides, frontend_key, load_config
-from facevitals.runtime.roi_cache import cache_path
+from facevitals.runtime.roi_cache import cache_path, write_key_description
 
 OUT_ROOT = Path("outputs/benchmarks/c1_lowlight")
 METHODS = {"F1-CHROM": "F1", "R0": "R0"}
 CONDS = ["baseline", "c1"]
+FE_OPTS = {"gpu_noise": True, "moments": False}  # D74
+C1_COND = "c1lin"  # D73: linear-light model (main-pipeline definition); "c1" = official recipe on stored values
 
 
 def _paired(da: pd.DataFrame, a: str, db: pd.DataFrame, b: str, n_boot: int, seed: int) -> dict:
@@ -105,17 +109,21 @@ def main(argv: list[str] | None = None) -> int:
         clips = sorted((r for r in read_manifest(a.manifest) if r["dataset"] == "ubfc" and r["included"] == "True"),
                        key=lambda r: r["clip_id"])
         root, tag = DATA_ROOTS["ubfc"], "ubfc"
+    cfg_c1 = copy.deepcopy(cfg)
+    cfg_c1["vision"]["low_light"] = {"enabled": True, "enter_p99": 100.0, "exit_p99": 140.0}  # D71 mode, D74 thresholds
+    key_c1, _ = frontend_key(cfg_c1)
+    write_key_description(CACHE_ROOT, key_c1, frontend_key(cfg_c1)[1] | {"moments": "count, mean, corr per region (D54)"})
     fe_jobs = []
     for c in clips:
-        cid = f"{c['clip_id']}@c1"
-        cf = cache_path(CACHE_ROOT, key, cid)
-        if not (cf.is_file() and _moments_file(cf).is_file()):
-            fe_jobs.append((cid, str(root / c["video_path"]), cfg, str(cf), "c1"))
+        cid = f"{c['clip_id']}@{C1_COND}"
+        cf = cache_path(CACHE_ROOT, key_c1, cid)
+        if not cf.is_file():
+            fe_jobs.append((cid, str(root / c["video_path"]), cfg_c1, str(cf), C1_COND, FE_OPTS))
     print(f"frontend: {len(fe_jobs)} c1 clips to run", file=sys.stderr)
     with ProcessPoolExecutor(a.workers, mp_context=get_context("spawn")) as ex:
         fe = pd.DataFrame(list(ex.map(frontend_clip, fe_jobs))) if fe_jobs else pd.DataFrame()
-    jobs = [(str(cache_path(CACHE_ROOT, key, c["clip_id"] if cond == "baseline" else f"{c['clip_id']}@{cond}")), c, cond)
-            for cond in CONDS for c in clips]
+    jobs = [(str(cache_path(CACHE_ROOT, key, c["clip_id"])), c, "baseline") for c in clips]
+    jobs += [(str(cache_path(CACHE_ROOT, key_c1, f"{c['clip_id']}@{C1_COND}")), c, "c1") for c in clips]
     with ProcessPoolExecutor(a.workers, mp_context=get_context("spawn")) as ex:
         per = pd.DataFrame([r for r in ex.map(replay, jobs, chunksize=2) if r is not None])
     parity_ok = bool(per.parity_maxdiff.max() < 1e-9 and per.parity_validity_mismatch.max() == 0)
@@ -124,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     per.drop(columns=[c for c in per.columns if c.startswith("F1+ASF")]).to_csv(out / "per_clip.csv", index=False)
     if len(fe):
         fe.to_csv(out / "frontend.csv", index=False)
-    meta = {"experiment": "D70 C1 low light", "dataset": a.dataset, "frontend_key": key, "cache": str(CACHE_ROOT),
+    meta = {"experiment": "D70/D73 C1 low light", "c1_condition": C1_COND, "c1_model": C1_LIN, "frontend_opts": FE_OPTS, "dataset": a.dataset, "frontend_key": key, "frontend_key_c1": key_c1, "low_light_mode": "D71", "cache": str(CACHE_ROOT),
             "constant_bpm": const, "frontend_errors": int((fe.error != "").sum()) if len(fe) else 0,
             "missing_caches": len(jobs) - len(per), "harness_parity_ok": parity_ok, "criteria": __doc__}
     if not parity_ok:

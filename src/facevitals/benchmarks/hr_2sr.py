@@ -72,11 +72,18 @@ def _moments_file(cache_file: Path) -> Path:
 
 def frontend_clip(job: tuple) -> dict:
     """Frontend + per-region moments on one clip under a condition."""
-    clip_id, video, cfg, cache_file, condition = job
+    clip_id, video, cfg, cache_file, condition = job[:5]
+    opts = job[5] if len(job) > 5 else {}  # D74: {"gpu_noise": bool, "moments": bool}
+    want_moments = opts.get("moments", True)
     import cv2
 
     from facevitals.acquisition import VideoFileSource
-    from facevitals.degradation.simulate import low_light, resize_c4
+    from facevitals.degradation.simulate import (
+        LowLightLinearGPU,
+        low_light,
+        low_light_linear,
+        resize_c4,
+    )
     from facevitals.roi.extract import mask_moments, polygon_mask
     from facevitals.roi.full_skin import SCHEME, full_skin_mask
     from facevitals.vision.landmarks import roi_polygons
@@ -88,19 +95,24 @@ def frontend_clip(job: tuple) -> dict:
         stage = FrontendStage.from_config(cfg)
         dark, bright = cfg["roi"].get("dark_max", 5), cfg["roi"].get("bright_min", 250)
         records, cnt, mean, corr, parity = [], [], [], [], 0.0
-        rng = np.random.default_rng(zlib.crc32(clip_id.encode())) if condition == "c1" else None  # D70
+        seed = zlib.crc32(clip_id.encode())
+        rng = np.random.default_rng(seed) if condition in ("c1", "c1lin") else None
+        gpu_sim = LowLightLinearGPU(seed) if condition == "c1lin" and opts.get("gpu_noise") else None
         with VideoFileSource(video) as src:
             for f in src:
                 if condition.startswith("c4_"):
                     small, _ = resize_c4(np.asarray(f.rgb), condition[3:])
                     f = dataclasses.replace(f, rgb=np.ascontiguousarray(small))
-                elif condition == "c1":
+                elif condition == "c1":  # official recipe on stored values (D70)
                     f = dataclasses.replace(f, rgb=low_light(np.asarray(f.rgb), rng=rng))
+                elif condition == "c1lin":  # linear-light sensor model (D73)
+                    x = gpu_sim(np.asarray(f.rgb)) if gpu_sim is not None else low_light_linear(np.asarray(f.rgb), rng)
+                    f = dataclasses.replace(f, rgb=x)
                 r, rec = stage.process(f)
                 records.append(rec)
                 c_i, m_i, k_i = np.zeros(4, np.int64), np.full((4, 3), np.nan), np.full((4, 3, 3), np.nan)
                 tg = r.target
-                if rec.obs is not None and tg is not None and tg.landmarks_xy is not None:
+                if want_moments and rec.obs is not None and tg is not None and tg.landmarks_xy is not None:
                     polys = roi_polygons(tg.landmarks_xy, tg.landmark_scheme) or {}
                     masks = [polygon_mask(polys[n], f.rgb.shape[:2]) if n in polys else None for n in IDS[:3]]
                     if tg.landmark_scheme == SCHEME:
@@ -111,7 +123,8 @@ def frontend_clip(job: tuple) -> dict:
                     for j, mk in enumerate(masks):
                         if mk is None:
                             continue
-                        c_i[j], m_i[j], k_i[j] = mask_moments(f.rgb, *mk, dark, bright)
+                        dk = -1 if stage.gate is not None and stage.gate.active else dark  # D71
+                        c_i[j], m_i[j], k_i[j] = mask_moments(f.rgb, *mk, dk, bright)
                         if rec.obs.valid[j]:
                             parity = max(parity, float(np.max(np.abs(m_i[j] - rec.obs.mean_rgb[j]))))
                 cnt.append(c_i)
@@ -119,11 +132,14 @@ def frontend_clip(job: tuple) -> dict:
                 corr.append(k_i)
         save_records(cache_file, records, tuple(RoiId(x) for x in cfg["roi"]["ids"]),
                      {"clip_id": clip_id, "condition": condition})
-        tmp = mfile.with_name(mfile.stem + ".tmp.npz")
-        np.savez_compressed(tmp, count=np.array(cnt), mean=np.array(mean), corr=np.array(corr),
-                            mean_parity_max_abs=parity)
-        tmp.replace(mfile)
-        return {"clip_id": clip_id, "condition": condition, "frames": len(records), "mean_parity": parity, "error": ""}
+        if want_moments:
+            tmp = mfile.with_name(mfile.stem + ".tmp.npz")
+            np.savez_compressed(tmp, count=np.array(cnt), mean=np.array(mean), corr=np.array(corr),
+                                mean_parity_max_abs=parity)
+            tmp.replace(mfile)
+        return {"clip_id": clip_id, "condition": condition, "frames": len(records), "mean_parity": parity, "error": "",
+                "low_light_frames": stage.low_light_frames, "low_light_switches": stage.low_light_switches,
+                "target_frames": sum(r.target_id is not None for r in records)}
     except Exception as e:  # noqa: BLE001 - report and continue; no partial files left
         for pth in (cache_file, mfile, mfile.with_name(mfile.stem + ".tmp.npz")):
             pth.unlink(missing_ok=True)

@@ -13,6 +13,7 @@ and replayed runs go through the same ``SignalStage`` code, so they give identic
 from __future__ import annotations
 
 import copy
+import dataclasses
 import hashlib
 import json
 from collections.abc import Iterable, Iterator, Mapping
@@ -27,6 +28,7 @@ from facevitals.roi import RoiExtractor
 from facevitals.vision.detectors import DETECTORS, create_detector
 from facevitals.vision.frontend import FaceFrontend, FrontendResult
 from facevitals.vision.landmarks import LANDMARK_MODELS, CropMargin, create_landmark_model
+from facevitals.vision.lowlight import LowLightConfig, LowLightGate, enhance_for_detection
 from facevitals.vision.models import MODELS
 from facevitals.vision.target import TargetSelector
 from facevitals.vision.tracking import create_tracker
@@ -99,8 +101,12 @@ def frontend_key(cfg: Mapping) -> tuple[str, dict]:
 
 
 class FrontendStage:
-    def __init__(self, frontend: FaceFrontend, extractor: RoiExtractor):
+    def __init__(self, frontend: FaceFrontend, extractor: RoiExtractor, low_light: LowLightConfig | None = None):
         self.frontend, self.extractor = frontend, extractor
+        self.low_light = low_light  # D71; None = off (default, frozen configs)
+        self.gate = LowLightGate(low_light) if low_light is not None else None
+        self._dark_max = extractor.dark_max
+        self.low_light_frames = self.low_light_switches = 0
 
     @classmethod
     def from_config(cls, cfg: Mapping) -> FrontendStage:
@@ -115,11 +121,22 @@ class FrontendStage:
         margin = CropMargin(**v["landmark_crop_margin"]) if "landmark_crop_margin" in v else None
         landmarks = create_landmark_model(v["landmark_model"], margin, v.get("landmark_crop_max_side", 320))
         fe = FaceFrontend(detector, tracker, selector, v.get("detect_every_n_frames", 1), landmark_model=landmarks)
-        return cls(fe, RoiExtractor.from_config(cfg["roi"]))
+        return cls(fe, RoiExtractor.from_config(cfg["roi"]), LowLightConfig.from_config(v.get("low_light")))
 
     def process(self, frame: Frame) -> tuple[FrontendResult, FrameRecord]:
-        r = self.frontend.process(frame)
-        obs = self.extractor.process(frame, r.target_id, r.target, r.target_epoch)
+        det_frame = frame
+        if self.gate is not None:
+            if self.gate.update(frame.rgb):  # mode switch: treat as a target change (D71)
+                self.low_light_switches += 1
+                self.frontend.reset()
+                self.extractor.reset()
+            if self.gate.active:
+                self.low_light_frames += 1
+                det_frame = dataclasses.replace(frame, rgb=enhance_for_detection(frame.rgb, self.low_light))
+            # at a few DN a zero is a photon count, not clipping: dark rule off in low-light mode
+            self.extractor.dark_max = -1 if self.gate.active else self._dark_max
+        r = self.frontend.process(det_frame)
+        obs = self.extractor.process(frame, r.target_id, r.target, r.target_epoch)  # raw pixels only
         rec = FrameRecord(frame.timestamp_s, frame.sequence_id, r.target_id, r.target_epoch,
                           r.target_state.value, obs)
         return r, rec
@@ -127,6 +144,9 @@ class FrontendStage:
     def reset(self) -> None:
         self.frontend.reset()
         self.extractor.reset()
+        if self.gate is not None:
+            self.gate.reset()
+            self.extractor.dark_max = self._dark_max
 
     def close(self) -> None:
         self.frontend.detector.close()

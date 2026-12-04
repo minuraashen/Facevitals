@@ -111,11 +111,11 @@ def test_c4_resize_fits_target_and_keeps_aspect():
 def test_c1_low_light_gain_and_poisson_noise():
     img = np.full((200, 200, 3), 180, np.uint8)
     out = low_light(img, rng=np.random.default_rng(1))
-    expected = 180 * C1_DEFAULT_GAIN  # 30
+    expected = 180 * C1_DEFAULT_GAIN  # 4.5
     assert out.dtype == np.uint8 and out.mean() == pytest.approx(expected, rel=0.02)
     assert out.astype(float).var() == pytest.approx(expected, rel=0.1)  # Poisson: var = mean
     clean = low_light(img, poisson=False)
-    assert np.all(clean == 30)
+    assert np.all(clean == np.rint(expected))
     a = low_light(img, rng=np.random.default_rng(5))
     b = low_light(img, rng=np.random.default_rng(5))
     assert np.array_equal(a, b)
