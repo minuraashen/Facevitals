@@ -1,9 +1,10 @@
 # FaceVitals — IEEE SP Cup 2027
 
-Contactless heart rate (Round 1; SpO₂ and BP in later rounds) from RGB face video. The approach is classical chrominance rPPG with artefact regression, Bayesian spectral fusion and tracking. Constraints addressed: **C1 low light, C4 low resolution, C5 low bandwidth**.
+Contactless heart rate (Round 1; SpO₂ and BP in later rounds) from RGB face video. The approach is classical chrominance rPPG with artefact regression, geometric spectral fusion, tracking and a confidence-weighted clip-level prior. Constraints addressed: **C1 low light, C4 low resolution, C5 low bandwidth**.
 
 - Design and decision record: [docs/14_architecture.md](docs/14_architecture.md)
 - Rules, constraints, literature: [docs/README.md](docs/README.md)
+- Report: [report/main.tex](report/main.tex). Evaluator guide for the submission zip: [submission/README.md](submission/README.md)
 
 ## Setup (once)
 ```
