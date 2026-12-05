@@ -83,6 +83,19 @@ def write_output_csv(path: str, tables: dict) -> None:
                 w.writerow({"condition": COND_LABEL.get(cond, cond), **r})
 
 
+def unknown_row(path: str):
+    """Stand-in manifest row for a video outside Dataset/ (e.g. the organizers' private set): source size and
+    frame rate from the file, everything else unknown, no reference."""
+    from types import SimpleNamespace
+    import cv2
+    cap = cv2.VideoCapture(path)
+    w, h, fps = (cap.get(cv2.CAP_PROP_FRAME_WIDTH), cap.get(cv2.CAP_PROP_FRAME_HEIGHT), cap.get(cv2.CAP_PROP_FPS))
+    cap.release()
+    return SimpleNamespace(width=w or np.nan, height=h or np.nan, fps=fps or np.nan, pr_bpm=np.nan, light="",
+                           skin_tone="unknown", age=np.nan, sex="unknown", group="unknown", condition="unknown",
+                           task="Clip")
+
+
 def _per_subject(res, arrays, row, cond, video_rel, c5info, frames=None) -> dict:
     """The six required variables for one subject recording under one condition."""
     meta = arrays.get("meta", {}) or {}
@@ -102,7 +115,9 @@ def _per_subject(res, arrays, row, cond, video_rel, c5info, frames=None) -> dict
         roi.update(keyframe_t=arrays["kf_t"], keyframe_roi_points_xy=arrays["kf_pts"],
                    keyframe_point_landmark_index=arrays["kf_idx"],
                    polygons="see facevitals/roi.py: REGIONS (lfh, ufh, rmal, lmal), OVAL, HOLES (MediaPipe 478-pt mesh indices)")
-    ref = dict(hr_bpm=float(row.pr_bpm), type="spot reading (pulse oximeter)", timing="not provided")
+    ref = (dict(hr_bpm=float(row.pr_bpm), type="spot reading (pulse oximeter)", timing="not provided")
+           if np.isfinite(row.pr_bpm) else dict(hr_bpm=np.nan, type="not available (video outside the dataset)",
+                                                timing="not provided"))
     if res is None:
         proc = dict(clip_hr_bpm=np.nan, clip_hr_raw_bpm=np.nan, confidence=0.0, flags="NO_SIGNAL")
     else:
@@ -114,7 +129,8 @@ def _per_subject(res, arrays, row, cond, video_rel, c5info, frames=None) -> dict
     err = proc["clip_hr_bpm"] - ref["hr_bpm"]
     met = dict(abs_error_bpm=float(abs(err)) if np.isfinite(err) else np.nan,
                error_bpm=float(err) if np.isfinite(err) else np.nan)
-    par = dict(camera_resolution=f"{int(row.width)}x{int(row.height)} source; analysed {int(shape[1]) if np.isfinite(shape[1]) else 0}x{int(shape[0]) if np.isfinite(shape[0]) else 0}",
+    src = f"{int(row.width)}x{int(row.height)}" if np.isfinite(row.width) and np.isfinite(row.height) else "unknown"
+    par = dict(camera_resolution=f"{src} source; analysed {int(shape[1]) if np.isfinite(shape[1]) else 0}x{int(shape[0]) if np.isfinite(shape[0]) else 0}",
                frame_rate=fv["analysed_fps"], illuminance_lux=(f"{parse_condition(cond)['c1'][0]:g} lux (simulated)" if cond.startswith("c1") else
                                 {"Bright": "about 2000 lux (organizer Bright)", "Med": "about 1000 lux (organizer Med)",
                                  "Dim": "about 200 lux (organizer Dim)"}.get(str(row.light), "not recorded by organizers")),

@@ -13,7 +13,8 @@ Usage (from the repo root, inside .venv):
 
 Outputs (docs/04): Round1_<Condition>_<Constraint>.mat per condition, and per recording a folder
 Subject{ID}_{SkinTone}_{Condition}_{Task}/ with target_video.mp4, reference_signal.csv, processed_output.csv.
-For videos outside the dataset, the folder is named after the file and reference files are omitted.
+For videos outside the dataset, the folder is named after the file, reference_signal.csv is omitted, and the
+.mat files carry the estimates with an empty reference (NaN) and unknown subject parameters.
 """
 from __future__ import annotations
 
@@ -120,23 +121,23 @@ def main(argv=None):
                                 {c: per_second_table(results[c][0]) for c in conditions})
         if row is not None:
             export.write_reference_csv(str(fdir / "reference_signal.csv"), row)
-            for c in conditions:
-                res, arrays = results[c]
-                c5info = (arrays.get("meta") or {}).get("c5")
-                per_cond[c][folder] = export._per_subject(res, arrays, row, c, f"{folder}/target_video.mp4", c5info)
+        mrow = row if row is not None else export.unknown_row(path)       # videos outside Dataset/: no reference
+        for c in conditions:
+            res, arrays = results[c]
+            c5info = (arrays.get("meta") or {}).get("c5")
+            per_cond[c][folder] = export._per_subject(res, arrays, mrow, c, f"{folder}/target_video.mp4", c5info)
         summ = " ".join(f"{c}={results[c][0].clip_hr:.1f}" if results[c][0] is not None else f"{c}=NA" for c in conditions)
         ref = f" ref={row.pr_bpm:g}" if row is not None else ""
         print(f"[{k}/{len(items)} {time.time() - t0:.0f}s] {vid}: {summ}{ref}", flush=True)
 
-    if a.split:
-        for c in export.MAT_NAME:
-            stress = {}
-            for s, parent in export.STRESS_OF.items():
-                if parent == c and s in per_cond and per_cond[s]:
-                    stress[export.mat_key(export.COND_LABEL[s])] = export.stress_summary(per_cond[s])
-            if per_cond[c]:
-                export.write_mat(str(out / f"{export.MAT_NAME[c]}.mat"), per_cond[c], stress or None)
-                print("wrote", out / f"{export.MAT_NAME[c]}.mat", flush=True)
+    for c in export.MAT_NAME:                                           # --split and --input alike
+        stress = {}
+        for s, parent in export.STRESS_OF.items():
+            if parent == c and s in per_cond and per_cond[s]:
+                stress[export.mat_key(export.COND_LABEL[s])] = export.stress_summary(per_cond[s])
+        if per_cond[c]:
+            export.write_mat(str(out / f"{export.MAT_NAME[c]}.mat"), per_cond[c], stress or None)
+            print("wrote", out / f"{export.MAT_NAME[c]}.mat", flush=True)
 
 
 if __name__ == "__main__":
