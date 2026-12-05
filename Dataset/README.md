@@ -100,7 +100,7 @@ Dataset/
 The exact light level stays in the `light` column.
 
 **Other placement rules:**
-- Public datasets do **not** go here. They go in [`../Public_Datasets/`](../Public_Datasets/README.md).
+- Only organizer data go here. No public datasets are used (docs/05).
 - `LowRes` is a valid condition tag, but there is no `LowRes/` folder: the organizer data has no real low-resolution recordings. Our C4 and C5 versions are **simulated in code** from the raw videos (training slide: bicubic downscaling; H.264 at ≤ 500 kbps, ≤ 10 fps). Nothing degraded is stored in `Dataset/`.
 - Videos are never converted or re-encoded here. "Raw" means unedited by us.
 
