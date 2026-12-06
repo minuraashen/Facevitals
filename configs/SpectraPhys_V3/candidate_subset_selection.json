@@ -1,0 +1,48 @@
+{
+ "order_all_data": [
+  "base8",
+  "cheeks",
+  "forehead",
+  "w15",
+  "w20"
+ ],
+ "fold_orders": [
+  [
+   "base8",
+   "cheeks",
+   "forehead",
+   "skin",
+   "w15"
+  ],
+  [
+   "base8",
+   "cheeks",
+   "forehead",
+   "w20",
+   "pos"
+  ],
+  [
+   "base8",
+   "cheeks",
+   "forehead",
+   "w15",
+   "w20"
+  ],
+  [
+   "base8",
+   "cheeks",
+   "forehead",
+   "skin",
+   "pos"
+  ],
+  [
+   "base8",
+   "cheeks",
+   "forehead",
+   "skin",
+   "pos"
+  ]
+ ],
+ "full_cost_ms": 82.0895069045946,
+ "base_cost_ms": 35.26230517309159
+}

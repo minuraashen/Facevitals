@@ -1,0 +1,33 @@
+name: SpectraPhys V3 final deployable estimator
+estimator: spectraphys.final_pipeline.FinalEstimator (shared-graph repository estimator,
+  base8 variant; confidence-gated clip-level prior)
+equivalence: numerically equal to facevitals.pipeline.finalise(facevitals.hr.estimate(...))
+  on all 238 labelled recordings (max |diff| 2.6e-8 bpm)
+parameters_file: checkpoints/SpectraPhys_V3/final_calibrator_and_prior.json
+prior: mean/SD of reference HR of the training recordings (86.65, 15.52 bpm); out-of-fold
+  figures refit it inside each fold
+calibrator: '3-feature logistic P(|raw error|<=10 bpm): peak_mass_raw, win_consistency,
+  motion_s'
+honest_accuracy_oof: 9.98 bpm MAE (5-fold patient-grouped; prior and calibrator refitted
+  without the held-out fold)
+candidate_subset_selected: base8+cheeks+forehead (forward selection inside training
+  folds, unanimous in all 5 folds); not used by the final estimator because no ranker/correction
+  beat the baseline
+hardware: Intel i7-10700, single thread
+ranker_deployed: false
+decision: 'RETAINED the V3 final estimator: none of six low-complexity corrections
+  improved the 9.98 bpm out-of-fold baseline (paired patient-bootstrap)'
+entry_point: spectraphys.final_pipeline.FinalEstimator
+frozen_parameters: checkpoints/SpectraPhys_Final/final_calibrator_and_prior.json
+latency_B_ms:
+  median: 31.6
+  mean: 29.5
+  p95: 34.1
+  std: 6.0
+  n_measurements: 300
+  cpu: Intel i7-10700
+  threads: 1
+known_limitation: 'no fundamental-vs-harmonic discrimination (harmonic_weight = 0):
+  a strong 2nd harmonic can be selected on synthetic non-sinusoidal pulses'
+known_limitation_2: prior shrinkage raises MAE at extreme heart rates (below 60 and
+  120+ bpm) relative to the raw estimate

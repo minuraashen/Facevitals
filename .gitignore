@@ -24,3 +24,4 @@ external/
 
 # RepPhys-SSM: checkpoints (contain split manifests) and local logs
 checkpoints/
+.venv_orppg/

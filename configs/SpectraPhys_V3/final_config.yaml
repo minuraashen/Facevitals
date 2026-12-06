@@ -1,0 +1,17 @@
+name: SpectraPhys V3 final deployable estimator
+estimator: spectraphys.final_pipeline.FinalEstimator (shared-graph repository estimator,
+  base8 variant; confidence-gated clip-level prior)
+equivalence: numerically equal to facevitals.pipeline.finalise(facevitals.hr.estimate(...))
+  on all 238 labelled recordings (max |diff| 2.6e-8 bpm)
+parameters_file: checkpoints/SpectraPhys_V3/final_calibrator_and_prior.json
+prior: mean/SD of reference HR of the training recordings (86.65, 15.52 bpm); out-of-fold
+  figures refit it inside each fold
+calibrator: '3-feature logistic P(|raw error|<=10 bpm): peak_mass_raw, win_consistency,
+  motion_s'
+honest_accuracy_oof: 9.98 bpm MAE (5-fold patient-grouped; prior and calibrator refitted
+  without the held-out fold)
+candidate_subset_selected: base8+cheeks+forehead (forward selection inside training
+  folds, unanimous in all 5 folds); not used by the final estimator because no ranker/correction
+  beat the baseline
+hardware: Intel i7-10700, single thread
+ranker_deployed: false
