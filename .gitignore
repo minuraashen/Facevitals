@@ -21,3 +21,6 @@ Round1_Baseline/
 Round2_HR_SpO2/
 results*/
 external/
+
+# RepPhys-SSM: checkpoints (contain split manifests) and local logs
+checkpoints/

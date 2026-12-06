@@ -1,0 +1,52 @@
+# RepPhys-SSM Round 1 configuration (every value is overridable from the command line: --set a.b=value)
+seed: 1234
+paths:
+  manifest: Dataset/subjects_manifest.csv
+  splits: config/splits_round1.csv
+  cache_root: cache/repphys
+  ckpt_root: checkpoints/RepPhys_SSM
+  results_root: results
+data:
+  fs: 20.0              # internal frame rate (Hz); box-filtered resampling from the source rate
+  win_s: 10.0
+  stride_s: 4.0
+  windows_per_video: 12
+  val_fold: 0
+  bpm_lo: 42.0          # 0.7 Hz
+  bpm_hi: 180.0         # 3.0 Hz
+  bpm_step: 1.0
+model:
+  stem_ch: 24
+  stage_ch: [24, 32, 48, 64]
+  stage_depth: [1, 1, 1, 1]
+  n_state: [4, 4, 4, 4]
+  ssm_grid: [6, 3, 5, 5]
+  temporal_kernels: [7, 5, 3, 1]
+  tn_mode: noise_aware     # none | simple | noise_aware
+  use_quality_gate: true
+  use_quality_pool: true
+  use_ssm: true
+train:
+  epochs: 60
+  batch_size: 16
+  lr: 4.0e-4
+  weight_decay: 1.0e-4
+  warmup_epochs: 3
+  grad_clip: 1.0
+  amp: bf16             # bf16 | fp16 | off (the SSM scan always runs in fp32)
+  patience: 15
+  num_workers: 4
+  accum_steps: 1
+loss:                   # scalar-HR (weakly supervised) objective
+  lambda_hr: 0.5
+  lambda_spectral: 1.0
+  lambda_consistency: 0.3
+  lambda_group: 0.2
+  lambda_phys: 0.1
+  lambda_shuffle: 0.2
+  sigma_bpm: 4.0        # width of the soft spectral target around the reference HR
+  sharpen: 6.0          # soft-argmax sharpening of the spectrum
+  huber_delta_bpm: 5.0
+  group_eta: 2.0
+augment:
+  enabled: true
