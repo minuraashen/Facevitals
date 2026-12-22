@@ -1,4 +1,11 @@
-"""End-to-end HR for one video under one condition, with the frozen Round 1 configuration.
+"""End-to-end HR for one video under one condition.
+
+Research branch: the configuration is config/method.json, which holds structural back-end choices only. The
+population prior and the confidence calibrator of the SP Cup version were fitted on the organizer data and are
+NOT part of this branch, so by default finalise() returns the physics-only estimate (clip_hr = clip_hr_raw).
+The shrinkage code is kept for the app and for possible later use with public-data fits (docs/research_plan.md).
+
+SP Cup history (for reference):
 
 Raw clip HR = median of the Viterbi track over the per-window spectra (physics only, always reported).
 Final clip HR (frozen v3, BackEndConfig.prior_mode = "clip"): the raw estimate shrunk toward the population mean
@@ -23,7 +30,7 @@ from .extract import extract
 from .hr import CLIP_MODES, HRResult, clip_from_spectra, estimate
 from .quality import Calibrator
 
-FROZEN = REPO / "config" / "round1_frozen.json"
+FROZEN = REPO / "config" / "method.json"
 
 
 def load_frozen(path: Path | None = None):

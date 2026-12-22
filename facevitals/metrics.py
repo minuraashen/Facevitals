@@ -1,5 +1,6 @@
-"""Evaluation metrics (docs/03, docs/13 §14): MAE, RMSE, Pearson r, Bland-Altman, % within 5/10 bpm,
-plus the checks this dataset needs: mean-predictor baseline, shuffled-label chance and subject bootstrap."""
+"""Evaluation metrics: MAE, RMSE, MAPE, Pearson r, Bland-Altman, % within 5/10 bpm (docs/literature_review.md §14),
+the rPPG-Toolbox reporting format (value +/- standard error), and the checks that keep claims honest:
+shuffled-label chance and the paired subject-cluster bootstrap."""
 from __future__ import annotations
 
 import numpy as np
@@ -19,7 +20,26 @@ def summary(est, ref) -> dict:
     out["loa_lo"] = out["bias"] - 1.96 * out["sd"]
     out["loa_hi"] = out["bias"] + 1.96 * out["sd"]
     out["r"] = float(np.corrcoef(e, r)[0, 1]) if n > 2 and e.std() > 0 and r.std() > 0 else np.nan
+    out["mape"] = float(np.mean(np.abs(d) / np.abs(r)) * 100)
     return out
+
+
+def toolbox_summary(est, ref) -> dict:
+    """Metrics with standard errors, as rPPG-Toolbox reports them (evaluation/metrics.py): MAE, RMSE, MAPE, r."""
+    est, ref = np.asarray(est, float), np.asarray(ref, float)
+    ok = np.isfinite(est) & np.isfinite(ref)
+    e, r = est[ok], ref[ok]
+    n = len(e)
+    if n < 3:
+        return dict(n=n)
+    d = e - r
+    ad, sq, ap = np.abs(d), d ** 2, np.abs(d) / np.abs(r) * 100
+    rho = float(np.corrcoef(e, r)[0, 1]) if e.std() > 0 and r.std() > 0 else np.nan
+    rmse = float(np.sqrt(sq.mean()))
+    return dict(n=n, mae=float(ad.mean()), mae_se=float(ad.std() / np.sqrt(n)),
+                rmse=rmse, rmse_se=float(np.sqrt(sq.std() / np.sqrt(n))),
+                mape=float(ap.mean()), mape_se=float(ap.std() / np.sqrt(n)),
+                r=rho, r_se=float(np.sqrt((1 - rho ** 2) / (n - 2))) if np.isfinite(rho) else np.nan)
 
 
 def shuffled_chance(est, ref, n_perm: int = 500, seed: int = 0) -> dict:

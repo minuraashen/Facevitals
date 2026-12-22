@@ -1,4 +1,9 @@
-"""Zero-shot benchmark of pretrained deep rPPG models (rPPG-Toolbox) on the organizer recordings (docs/15).
+"""Zero-shot benchmark of pretrained deep rPPG models (rPPG-Toolbox).
+
+TO PORT (research branch): main() below still reads the SP Cup organizer manifest, which this branch must not use.
+Keep the model wrappers (build/load/prepare/infer) and point main() at facevitals.datasets + the degraded traces/
+videos of tools/run_benchmark.py, following the leakage rule in docs/research_plan.md §4.3. Original description:
+
 
 Benchmark only: nothing here is used by facevitals/, process_round1.py or the app. Runs in a separate Python
 environment with PyTorch (requirements: tools/deep_baselines/requirements-deep.txt) and needs a local clone of

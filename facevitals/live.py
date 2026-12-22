@@ -1,7 +1,7 @@
 """Frame-by-frame HR engine for the interactive app (video file or live camera).
 
 It uses exactly the batch pipeline's code: the same front end (extract._Branch: landmarks, ROIs, constraint
-simulation) and the same back end (hr.estimate + pipeline.finalise with config/round1_frozen.json). A video
+simulation) and the same back end (hr.estimate + pipeline.finalise with config/method.json). A video
 analysed here gives the same final result as process_round1.py.
 
 Live display: every `update_s` seconds the back end runs on the last `history_s` seconds of traces. The live

@@ -1,4 +1,4 @@
-# FaceVitals Round 1 pipeline (tested on Windows 11, Python 3.14, 1 Dec 2026)
+# FaceVitals research pipeline (tested on Windows 11, Python 3.14)
 numpy==2.5.5
 scipy==1.18.1
 opencv-python==5.1.0.95

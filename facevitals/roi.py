@@ -1,7 +1,7 @@
 """Facial ROIs on the MediaPipe 478-point mesh, skin gating and per-frame RGB means.
 
 Regions follow Kim 2021 [27] (best: malar, glabella, lower/upper medial forehead) plus one large
-full-skin mask (face oval minus eyes/brows and mouth), which measured best on SRMC_N (docs/14).
+full-skin mask (face oval minus eyes/brows and mouth), which measured best in the SP Cup study (docs/14, archived).
 Two background patches beside the face and the global frame mean are artefact references
 (Tarassenko [31], Li [09]).
 """

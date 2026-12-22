@@ -1,12 +1,9 @@
 *.pdf
-!report/figures/*.pdf
 
-# Datasets: never commit videos or ground truth (size, organizer legal agreement, public licences).
-# Only the READMEs and .gitkeep placeholders are tracked.
-Dataset/**
-!Dataset/**/
-!Dataset/**/README.md
-!Dataset/**/.gitkeep
+# Datasets: never commit videos or reference signals. Public datasets live outside the repo (FACEVITALS_DATA).
+# Dataset/ = SP Cup organizer data, excluded from this branch: ignore it completely.
+Dataset/
+data/
 
 # Python caches
 __pycache__/
@@ -16,8 +13,18 @@ __pycache__/
 cache/
 outputs/
 
-# Submission outputs (contain organizer videos; never commit)
+# SP Cup leftovers on disk (organizer videos / results; never commit)
 Round1_Baseline/
+report/
 Round2_HR_SpO2/
 results*/
 external/
+
+# LaTeX build files
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.synctex.gz
+.pytest_cache/

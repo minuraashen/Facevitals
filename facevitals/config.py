@@ -1,4 +1,6 @@
-"""All tunable parameters in one place. Values cite docs/13 (literature review) or the measurements in docs/14."""
+"""All tunable parameters in one place. Values cite docs/literature_review.md (docs/13) or the SP Cup measurements in
+docs/14 (archived on the base_architecture branch). Choices that were selected on the organizer data are starting
+values only and are re-validated on public data (docs/research_plan.md §2, §5); config/method.json overrides them."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
@@ -26,7 +28,7 @@ class FrontEndConfig:
 
 @dataclass
 class BackEndConfig:
-    band_lo_hz: float = 0.65           # 39 bpm: SRMC_AB contains PR = 40 (rule book band 0.7-3 run as sensitivity)
+    band_lo_hz: float = 0.65           # 39 bpm: covers bradycardia down to 40 bpm (method.json: 0.5)
     band_hi_hz: float = 3.0            # 180 bpm (rule book)
     bpm_lo: float = 40.0
     bpm_hi: float = 180.0
@@ -67,7 +69,8 @@ class C1Config:
                                        # (training session: Dim ~200, Med ~1000+, Bright ~2000+ lux, docs/11 §4).
                                        # The phones auto-exposed every recording, so a simulated scene depends only on
                                        # the target lux. (Was 300 until 2 Dec 2026: that mislabelled 333 lux as "50".)
-    e_per_dn: float = 40.0             # electrons per 8-bit DN at baseline exposure. Calibrated (docs/14 §3) so the
+    e_per_dn: float = 40.0             # electrons per 8-bit DN at baseline exposure. RE-DERIVE before publication
+                                       # (docs/research_plan.md §4.2). SP Cup calibration (docs/14 §3): chosen so the
                                        # auto mode at ~1/9 of baseline light adds ~3.7 DN temporal noise in mid-grey,
                                        # matching the organizer Dim clips (3-4 DN vs 1-2 DN in Bright, measured);
                                        # 1/9 ~ Dim/Bright = 200/2000 lux, consistent with baseline_lux = 2000
