@@ -1,7 +1,7 @@
 """FaceVitals Round 1: interactive heart-rate app (recorded video or live camera).
 
-The organizers evaluate with recorded videos *and* a live camera feed (training session, docs/11 §1; rule book
-§2.1 "offline and online (live-stream) inference"). This app runs the same frozen pipeline as
+For evaluation with a live camera feed as well as recorded videos (rule book §2.1 "offline and online
+(live-stream) inference"). This app runs the same frozen pipeline as
 process_round1.py, frame by frame, and shows:
   * the video with the face box and the measurement regions (full-skin mask, forehead, cheeks),
   * the pulse signal, the spectrum of the latest window with the chosen peak, and the HR over time,
@@ -9,7 +9,7 @@ process_round1.py, frame by frame, and shows:
     which is the scored number (one HR per whole video),
   * processing speed (frames per second, front-end ms per frame, back-end ms per update).
 
-Usage (from the repo root, inside .venv):
+Usage (from the folder that holds this file, inside .venv):
   python app_round1.py                                   # launcher window: choose a video or the camera
   python app_round1.py --video path/to/clip.mp4          # analyse a recorded video (real-time playback)
   python app_round1.py --camera 0 --seconds 30           # live camera, 30 s session (q to stop early)

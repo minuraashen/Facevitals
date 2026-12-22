@@ -15,7 +15,7 @@ Everything runs offline on a CPU; no GPU or internet connection is needed after 
 | `models/face_landmarker.task` | MediaPipe face landmark model (Apache-2.0) |
 | `requirements.txt` | Python packages, pinned versions |
 | `Round1_Baseline/` | Our submission files for our held-out test split (55 recordings) |
-| `report.pdf`, slides, demo video | Report, presentation, demonstration |
+| `report.pdf`, `slides.pptx`, `demo_video.mp4` | Report (IEEE conference format), presentation, demonstration |
 
 ## Setup (once)
 Tested with **Python 3.14** on Windows 11. Run from this folder.
@@ -86,6 +86,7 @@ For the camera, sit 40–60 cm from it, face it, and keep still during the 30 s.
 ## Troubleshooting
 | Symptom | Cause / fix |
 |---|---|
+| Console lines such as `W0000 ... Feedback manager requires a model with a single signature` | Informational MediaPipe messages; harmless, results are not affected |
 | `NO_SIGNAL` or `NO_FACE` | No face found in most frames: check the framing and that the face is visible |
 | Error about `face_landmarker.task` | `models/face_landmarker.task` is missing; it must stay next to `facevitals/` |
 | `pip` cannot find a pinned version | Use Python 3.14, the version the pins were tested with |

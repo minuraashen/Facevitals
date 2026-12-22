@@ -25,18 +25,18 @@
 - [x] Submitted videos are raw & unmasked; constraint simulations applied in code (keep the simulation script)
 - [x] Controlled **and** uncontrolled data evaluated
 - [x] Constraints **C1 (low light), C4 (low res), C5 (low bandwidth)** addressed, simulated per spec, and **justified**; techniques explained per constraint (decision in [02](02_constraints_C1_C7.md#-team-decision-30-nov-2026-c1--c4--c5))
-- [ ] Output files: `Round1_LowLight_C1.mat`, `Round1_LowResolution_C4.mat`, `Round1_LowBandwidth_C5.mat` (+ `Round1_Baseline_None.mat`); check the constraint-tag format against [04](04_submission_format.md)
+- [x] Output files: `Round1_LowLight_C1.mat`, `Round1_LowResolution_C4.mat`, `Round1_LowBandwidth_C5.mat` (+ `Round1_Baseline_None.mat`); constraint tags match [04](04_submission_format.md)
 - [x] Metrics: MAE, RMSE, Pearson r, Bland–Altman (plot + LoA) — per subject, per condition, per stratum ([15](15_final_results.md); figure `outputs/figures/bland_altman_test_final.png`)
 - [x] Separate validation and test results; subject-independent splits; leave-one-out ablation (docs/15)
 - [x] Complexity: runtime per frame / fps, model size (docs/14 §6.6)
 - [x] One **main function** that runs baseline + all constraints (`process_round1.py`)
 - [x] **Live camera** input (training session: Round 1 evaluation may use a live feed): interactive app `app_round1.py` (2 Dec 2026)
 - [x] Each subject produces its own output
-- [ ] Files: `Round1_Baseline_None.mat` (+ one per condition), `process_round1`, `target_video.mp4`, `reference_signal.csv`, `processed_output.csv`
-- [ ] `.mat` variables: `facial_video`, `roi_data`, `reference_signal`, `processed_signal`, `metrics`, `params` (resolution, fps, lux, distance, Fitzpatrick type, age, constraints applied)
+- [x] Files: `Round1_Baseline_None.mat` (+ one per condition), `process_round1`, `target_video.mp4`, `reference_signal.csv`, `processed_output.csv` (also written for videos outside the dataset, 5 Dec 2026)
+- [x] `.mat` variables: `facial_video`, `roi_data`, `reference_signal`, `processed_signal`, `metrics`, `params` (resolution, fps, lux, distance, Fitzpatrick type, age, constraints applied)
 - [x] Video file names/IDs match `.mat` subject IDs
-- [ ] Report (IEEE conference format), PPT, demo video (show: face box locked, ROI on forehead/cheeks, raw vs filtered trace, spectral peak, HR vs reference, CSV written)
-- [ ] Everything zipped into one submission file following naming exactly
+- [ ] Report (IEEE conference format) ✅, PPT ✅ (export to .pptx), demo video (show: face box locked, ROI on forehead/cheeks, raw vs filtered trace, spectral peak, HR vs reference, CSV written)
+- [ ] Everything zipped into one submission file following naming exactly: `tools/package_submission.py` (checks and verifies; fresh install from the zipped files tested 5 Dec 2026); final zip after the demo video
 
 ## Round 2 — HR + SpO₂ (deadline 16 Jan 2027)
 - [ ] Temporal ratio-of-ratios features (red/blue/green AC/DC) + calibrated regressor
