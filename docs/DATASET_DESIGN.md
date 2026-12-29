@@ -20,7 +20,7 @@ This is a shortlist from our prior discussion and the supplied competition docum
 
 ## Organizer dataset (SRMC), release of 2026-12-01
 
-Local, Git-ignored copy at `datasets/raw/FaceVitals/`. It has two parts, Normal (`SRMC_N`, `SRMC_N 2`, `SRMC_N 3`) and Abnormal (`SRMC_AB`, `SRMC_AB 2`, `SRMC_AB 3`), plus the matching `.zip` files (same contents) and two ground-truth sheets. `old/` holds the superseded 2026-11-30 zips; do not use it. The Normal videos are identical, frame for frame, to the earlier release.
+Local, Git-ignored copy at `datasets/raw/FaceVitals/`. It has two parts, Normal (`SRMC_N`, `SRMC_N 2`, `SRMC_N 3`) and Abnormal (`SRMC_AB`, `SRMC_AB 2`, `SRMC_AB 3`), plus two ground-truth sheets. The matching `.zip` files and the superseded 2026-11-30 release (`old/`) were deleted on 2026-12-29, after a CRC-32 check that every video in them has an identical extracted copy. The Normal videos are identical, frame for frame, to the earlier release.
 
 **Privacy.** The ground-truth sheets contain participant names and health issues. Adapters must drop the `NAME` and `HEALTH ISSUES` columns when loading. Never write those columns to manifests, logs or Git. Docs refer to subject IDs only.
 

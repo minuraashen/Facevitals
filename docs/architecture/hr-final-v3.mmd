@@ -1,0 +1,43 @@
+flowchart TD
+    IN[RGB face video<br/>recorded file or live camera] --> T
+    subgraph S1["Step 1: Find the face"]
+        T[Frames and true timestamps<br/>high-speed video averaged down to 30 fps] --> L[MediaPipe Face Landmarker, 478 points, one face<br/>~10 times/s on a copy of at most 480 px<br/>dark frame, no face found: retry on enhanced copy, detection only]
+        L --> S[One-Euro smoothing<br/>and interpolation to every frame]
+    end
+    subgraph S2["Step 2: Measure colour"]
+        R[5 skin regions, mean RGB per frame<br/>full face without eyes, brows, mouth<br/>lower and upper forehead, right and left cheek<br/>clipped and non-skin pixels removed]
+        N["Noise references (no pulse)<br/>left and right background, frame outside face<br/>head position, size, roll"]
+    end
+    S --> R
+    S --> N
+    R --> P[Clean up: fill gaps up to 1 s, resample to even spacing up to 30 fps, remove spikes]
+    N --> P
+    P -->|face seen < 3 s| Z[No result reported]
+    subgraph S3["Step 3: Extract the pulse"]
+        C[CHROM<br/>1.6 s windows, each region] --> B["Band-pass 0.5-3.3 Hz<br/>10 pulse signals (2 methods x 5 regions)"]
+        O[POS<br/>1.6 s windows, each region] --> B
+        M[Same band-pass on the noise references]
+        B --> X["Artefact regression, per 8 s window (1 s step)<br/>subtract what the noise references explain (ridge 0.05)"]
+        M --> X
+    end
+    P --> C
+    P --> O
+    P --> M
+    subgraph S4["Step 4: Heart rate"]
+        F[Spectrum of each signal, 40-180 bpm] --> G["Fusion: weighted geometric mean<br/>CHROM 0.7 / POS 0.3<br/>regions weighted by signal-to-noise, full face >= 0.7"]
+        G --> V[Viterbi tracking<br/>smooth heart-rate path over time]
+    end
+    X --> F
+    V --> H["Heart rate every second<br/>(first value after 8 s)"]
+    V --> D["Final heart rate for the video<br/>median of the track (clip_hr_raw)"]
+    V -.->|not used| A["REMOVED: pull toward 86.65 bpm<br/>and its confidence score (fitted on SRMC)"]
+    classDef core fill:#dcfce7,stroke:#3f8f5b,color:#222;
+    classDef ref fill:#fff4d9,stroke:#c08a2b,color:#222;
+    classDef out fill:#bbf7d0,stroke:#3f8f5b,color:#222;
+    classDef failure fill:#fde2e2,stroke:#b45454,color:#222;
+    classDef removed fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:5 5,color:#6b7280;
+    class R,C,O,X,G,V core;
+    class N,M ref;
+    class H,D out;
+    class Z failure;
+    class A removed;

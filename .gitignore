@@ -53,3 +53,22 @@ deployment/models/*
 submissions/**/*
 !submissions/**/
 !submissions/**/.gitkeep
+
+# Safety net: personal data, recordings and secrets saved outside the ignored folders
+*.csv
+!datasets/splits/*.csv
+*.xlsx
+*.xls
+*.m4v
+*.webm
+*.npy
+*.zip
+*.task
+*.dat
+*.png
+*.jpg
+*.jpeg
+!docs/**/*.png
+!docs/**/*.jpg
+.env
+.env.*

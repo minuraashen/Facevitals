@@ -1,0 +1,53 @@
+digraph HrFinalV3 {
+ graph [rankdir=TB,bgcolor="white",pad=.3,nodesep=.35,ranksep=.42,compound=true,labeljust=l,label="FaceVitals | Final HR architecture (D90): v3 without the averaging step",labelloc=t,fontsize=20,fontname="DejaVu Sans"];
+ node [shape=box,style="rounded,filled",fillcolor="#e8f0fb",color="#52749c",fontname="DejaVu Sans",fontsize=11,margin=".17,.10"];
+ edge [color="#687b90",arrowsize=.65,fontname="DejaVu Sans",fontsize=9];
+
+ IN [label="RGB face video\nrecorded file or live camera"];
+
+ subgraph cluster_face {
+  label="Step 1: Find the face"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  T [label="Frames + true timestamps\n(high-speed video averaged down to 30 fps)"];
+  L [label="MediaPipe Face Landmarker, 478 points, one face\n~10 times/s on a copy of at most 480 px\ndark frame, no face found: retry on enhanced copy (detection only)"];
+  S [label="One-Euro smoothing\n+ interpolation to every frame"];
+  T->L->S;
+ }
+
+ subgraph cluster_colour {
+  label="Step 2: Measure colour"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  R [label="5 skin regions, mean RGB per frame\nfull face (no eyes, brows, mouth)\nlower + upper forehead · right + left cheek\nclipped and non-skin pixels removed",fillcolor="#dcfce7",color="#3f8f5b"];
+  N [label="Noise references (no pulse)\nleft + right background · frame outside face\nhead position, size, roll",fillcolor="#fff4d9",color="#c08a2b"];
+  {rank=same; R;N}
+ }
+
+ P [label="Clean up: fill gaps ≤ 1 s · resample to even spacing (≤ 30 fps) · remove spikes"];
+
+ subgraph cluster_pulse {
+  label="Step 3: Extract the pulse"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  C [label="CHROM\n1.6 s windows, each region",fillcolor="#dcfce7",color="#3f8f5b"];
+  O [label="POS\n1.6 s windows, each region",fillcolor="#dcfce7",color="#3f8f5b"];
+  B [label="Band-pass 0.5–3.3 Hz\n10 pulse signals (2 methods × 5 regions)"];
+  M [label="Same band-pass on\nthe noise references",fillcolor="#fff4d9",color="#c08a2b"];
+  X [label="Artefact regression, per 8 s window (1 s step)\nsubtract what the noise references explain (ridge 0.05)",fillcolor="#dcfce7",color="#3f8f5b"];
+  C->B; O->B; B->X; M->X;
+ }
+
+ subgraph cluster_hr {
+  label="Step 4: Heart rate"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  F [label="Spectrum of each signal, 40–180 bpm"];
+  G [label="Fusion: weighted geometric mean\nCHROM 0.7 / POS 0.3\nregions weighted by signal-to-noise, full face ≥ 0.7",fillcolor="#dcfce7",color="#3f8f5b"];
+  V [label="Viterbi tracking\nsmooth heart-rate path over time",fillcolor="#dcfce7",color="#3f8f5b"];
+  F->G->V;
+ }
+
+ H [label="Heart rate every second\n(first value after 8 s)",fillcolor="#bbf7d0",color="#3f8f5b"];
+ D [label="Final heart rate for the video\nmedian of the track (clip_hr_raw)",fillcolor="#bbf7d0",color="#3f8f5b",penwidth=2];
+ Z [label="No result reported",fillcolor="#fde2e2",color="#b45454"];
+ A [label="REMOVED: pull toward 86.65 bpm\n+ its confidence score (fitted on SRMC)",style="rounded,dashed,filled",fillcolor="#f3f4f6",color="#9ca3af",fontcolor="#6b7280"];
+
+ IN->T; S->R; S->N; R->P; N->P;
+ P->C; P->O; P->M;
+ P->Z [label=" face seen < 3 s",color="#b45454",fontcolor="#b45454"];
+ X->F; V->H; V->D;
+ V->A [style=dashed,color="#9ca3af",label=" not used",fontcolor="#6b7280"];
+}

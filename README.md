@@ -2,7 +2,7 @@
 
 Edge-first, RGB-only physiological measurement research. Round 1 estimates heart rate (HR); Round 2 adds SpO₂; Round 3 adds systolic and diastolic blood pressure (SBP/DBP). Raspberry Pi CPU inference is our chosen engineering target, not a mandatory platform in the supplied competition document.
 
-Status: Phase 1 scaffolding. The repository has the package layout, typed data contracts with unit tests, and a Round 1 starting configuration. No estimator is implemented or benchmarked yet. Datasets, licensed PDFs and new model weights are never committed (see `.gitignore`). The only weights in Git are the organizer's starter files in `baselines/organizer_spo2/`.
+Status (2026-12-29): no longer a competition entry; the official PDF remains the roadmap. The HR method is chosen (provisional, [D90](docs/DECISIONS.md)): HR v3 in `src/facevitals/hr_v3/`, ported from the pipeline on `main` without its population shrinkage. Try it on the webcam with `python -m facevitals.apps.hr_app`. The older `runtime/` pipeline (R0-CHROM) and `apps/live_hr.py` (F1-CHROM) are kept for comparison. SpO₂ and BP are not started. Datasets, licensed PDFs and new model weights are never committed (see `.gitignore`). The only weights in Git are the organizer's starter files in `baselines/organizer_spo2/`.
 
 ## Setup
 
@@ -45,6 +45,8 @@ The code targets Python ≥3.11 so it runs on Raspberry Pi OS Bookworm.
 | `src/facevitals/signal/` | Resampling, filtering and spectra |
 | `src/facevitals/rppg/classical/` | GREEN, POS, CHROM, ICA |
 | `src/facevitals/rppg/neural/` | Model-specific preprocessing and inference |
+| `src/facevitals/hr_v3/` | The chosen HR method (D90), settings in `configs/deployment/hr_v3.json` |
+| `src/facevitals/apps/` | Webcam apps: `hr_app` (HR v3), `live_hr` (older F1-CHROM) |
 | `src/facevitals/vitals/` | HR, future SpO₂ and BP estimators |
 | `src/facevitals/contracts.py` | Typed records shared by all modules (frames, tracks, ROI observations, windows, results) |
 | `src/facevitals/io/` | Shared readers and official submission export (.mat v7.3, CSV, MP4) |
