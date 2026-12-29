@@ -82,6 +82,10 @@ class LiveHR:
         except Exception:  # noqa: BLE001 - too little face data yet, etc.: no HR shown
             return None
 
+    def close(self) -> None:
+        """Release the face landmarker of an unfinished engine; MediaPipe can hang if it is dropped while open."""
+        self.branch.lmk.close()
+
     def finish(self):
         """Flush the front end and compute the final result on the whole recording (as process_round1 does)."""
         tr = self.branch.finish({}, 0.0)

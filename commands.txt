@@ -2,9 +2,10 @@
 
 conda activate myenv
 cd "/Users/lahirujayaweera/projects/Facevitals 2"
-  python -m facevitals.apps.hr_app                      # webcam, q to stop
-  python -m facevitals.apps.hr_app --seconds 60         # stops by itself after 60 s
-  python -m facevitals.apps.hr_app --video clip.mp4     # a recorded video
+  python -m facevitals.apps.hr_app                      # webcam: SPACE = record 30 s, then the final HR
+  python -m facevitals.apps.hr_app --hide-live          # no small live value while recording
+  python -m facevitals.apps.hr_app --seconds 40         # another recording length (10 to 120 s)
+  python -m facevitals.apps.hr_app --video clip.mp4     # a recorded video (whole file)
   python -m facevitals.apps.hr_app --log hr.csv         # also save the HR numbers (no video is saved)
 
 **face detection
