@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FaceVitals</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body data-screen="ready">
+<header><span class="brand">FaceVitals</span><button id="camera" class="quiet" hidden>Change camera</button></header>
+
+<main id="measure">
+  <div class="camera">
+    <div class="oval"><p id="waiting">Starting the camera</p><img id="preview" alt="Camera preview" hidden></div>
+    <svg viewBox="0 0 300 384" aria-hidden="true">
+      <path class="ring" pathLength="30" d="M150 9A141 183 0 0 1 150 375A141 183 0 0 1 150 9"/>
+      <path class="ring on" id="ring" pathLength="30" d="M150 9A141 183 0 0 1 150 375A141 183 0 0 1 150 9"/>
+    </svg>
+  </div>
+
+  <section data-for="ready">
+    <h1>Measure your heart rate</h1>
+    <p id="intro"></p>
+    <button id="start" class="main" disabled>Start recording</button>
+    <p class="small">Your face video is never saved.</p>
+  </section>
+
+  <section data-for="recording">
+    <p class="count"><span id="left">30</span> seconds left</p>
+    <p id="hint" class="lead" role="status">Keep still and don’t talk</p>
+    <p id="live" class="small"></p>
+    <button id="cancel" class="line">Cancel</button>
+  </section>
+
+  <section data-for="failed">
+    <h1 id="fail-title">No result this time</h1>
+    <p id="fail-why" class="lead" role="status"></p>
+    <p id="fail-fix"></p>
+    <button id="again" class="main">Try again</button>
+  </section>
+</main>
+
+<main id="processing">
+  <svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"><path id="bigwave"/></svg>
+  <h1>Working out your heart rate</h1>
+  <p class="lead" id="processing-note"></p>
+</main>
+
+<main id="result">
+  <div class="number">
+    <h1>Your heart rate</h1>
+    <p class="hr"><span id="hr"></span> bpm</p>
+    <p id="from"></p>
+  </div>
+  <div class="detail">
+    <figure><svg id="wave" role="img" aria-label="Pulse signal, last 10 seconds"><path/></svg><figcaption>Pulse signal, last 10 seconds</figcaption></figure>
+    <div class="track"><p><span class="small">During the recording</span><b id="range"></b></p><svg id="track" role="img" aria-label="Heart rate during the recording"><path/></svg></div>
+    <button id="new" class="main">Measure again</button>
+    <p class="small">Research prototype, not a medical device</p>
+  </div>
+</main>
+</body>
+</html>

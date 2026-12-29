@@ -4,7 +4,7 @@
 - `edge-runtime.svg`: corresponding static overview.
 - `dataset-development.mmd`: Mermaid source for offline development and independent evaluation.
 - `dataset-development.svg`: corresponding static overview.
-- `hr-final-v3.mmd` / `.dot` / `.svg`: the chosen HR method (D90, provisional), drawn from the v3 code on `main` (`a745a78`) and its frozen settings. Green: pulse path; yellow: noise references; dashed grey: removed step. Code in this branch: `src/facevitals/hr_v3/` (D91).
+- `hr-final-v3.mmd` / `.dot` / `.svg`: the chosen HR method (D90, provisional), drawn from `src/facevitals/hr_v3/`, its frozen settings and the record-first app (D92). Green: pulse path; yellow: noise references; dashed grey: removed step.
 - `module-map.mmd` / `.dot` / `.svg`: Round 1 code modules (folders) in data-flow order, used to divide implementation work; work packages are in `docs/ROUND1_WORKPLAN.md`.
 
 Paste `.mmd` content into https://mermaid.live/ or a Mermaid-enabled Markdown renderer to edit. SVGs are separately rendered Graphviz equivalents of the same flows; their layout differs from Mermaid. `.dot` files are provided as the exact SVG source. Dashed paths indicate future modules. The neural branch is optional; independent classical-only and neural-only modes must be available for benchmarking. Ground truth never enters live inference. See project plan for interface contracts and detailed decisions.

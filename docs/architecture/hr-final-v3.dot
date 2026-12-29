@@ -1,9 +1,9 @@
 digraph HrFinalV3 {
- graph [rankdir=TB,bgcolor="white",pad=.3,nodesep=.35,ranksep=.42,compound=true,labeljust=l,label="FaceVitals | Final HR architecture (D90): v3 without the averaging step",labelloc=t,fontsize=20,fontname="DejaVu Sans"];
+ graph [rankdir=TB,bgcolor="white",pad=.3,nodesep=.35,ranksep=.42,compound=true,labeljust=l,label="FaceVitals | Final HR system (D90-D92): record 30 s, then one final heart rate",labelloc=t,fontsize=20,fontname="DejaVu Sans"];
  node [shape=box,style="rounded,filled",fillcolor="#e8f0fb",color="#52749c",fontname="DejaVu Sans",fontsize=11,margin=".17,.10"];
  edge [color="#687b90",arrowsize=.65,fontname="DejaVu Sans",fontsize=9];
 
- IN [label="RGB face video\nrecorded file or live camera"];
+ IN [label="Record 30 s of RGB face video (webcam)\nor use a whole recorded file"];
 
  subgraph cluster_face {
   label="Step 1: Find the face"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
@@ -27,7 +27,7 @@ digraph HrFinalV3 {
   C [label="CHROM\n1.6 s windows, each region",fillcolor="#dcfce7",color="#3f8f5b"];
   O [label="POS\n1.6 s windows, each region",fillcolor="#dcfce7",color="#3f8f5b"];
   B [label="Band-pass 0.5–3.3 Hz\n10 pulse signals (2 methods × 5 regions)"];
-  M [label="Same band-pass on\nthe noise references",fillcolor="#fff4d9",color="#c08a2b"];
+  M [label="Noise signals, same band-pass\nbackgrounds: POS + green · head motion",fillcolor="#fff4d9",color="#c08a2b"];
   X [label="Artefact regression, per 8 s window (1 s step)\nsubtract what the noise references explain (ridge 0.05)",fillcolor="#dcfce7",color="#3f8f5b"];
   C->B; O->B; B->X; M->X;
  }
@@ -40,14 +40,15 @@ digraph HrFinalV3 {
   F->G->V;
  }
 
- H [label="Heart rate every second\n(first value after 8 s)",fillcolor="#bbf7d0",color="#3f8f5b"];
- D [label="Final heart rate for the video\nmedian of the track (clip_hr_raw)",fillcolor="#bbf7d0",color="#3f8f5b",penwidth=2];
- Z [label="No result reported",fillcolor="#fde2e2",color="#b45454"];
+ H [label="While recording: small live value\nevery second after ~8.5 s, marked \"not final\"",fillcolor="#f3f4f6",color="#9ca3af"];
+ Q [label="After recording: checks\nface in view ≥ 80 % · camera ≥ 9 fps · long enough"];
+ D [label="FINAL HEART RATE\nmedian of the track over the whole recording",fillcolor="#bbf7d0",color="#3f8f5b",penwidth=2];
+ Z [label="No result, reason shown",fillcolor="#fde2e2",color="#b45454"];
  A [label="REMOVED: pull toward 86.65 bpm\n+ its confidence score (fitted on SRMC)",style="rounded,dashed,filled",fillcolor="#f3f4f6",color="#9ca3af",fontcolor="#6b7280"];
 
  IN->T; S->R; S->N; R->P; N->P;
  P->C; P->O; P->M;
- P->Z [label=" face seen < 3 s",color="#b45454",fontcolor="#b45454"];
- X->F; V->H; V->D;
+ X->F; V->H [style=dashed]; V->Q; Q->D [label=" pass"];
+ Q->Z [label=" fail",color="#b45454",fontcolor="#b45454"];
  V->A [style=dashed,color="#9ca3af",label=" not used",fontcolor="#6b7280"];
 }

@@ -46,7 +46,7 @@ The code targets Python ≥3.11 so it runs on Raspberry Pi OS Bookworm.
 | `src/facevitals/rppg/classical/` | GREEN, POS, CHROM, ICA |
 | `src/facevitals/rppg/neural/` | Model-specific preprocessing and inference |
 | `src/facevitals/hr_v3/` | The chosen HR method (D90), settings in `configs/deployment/hr_v3.json` |
-| `src/facevitals/apps/` | Webcam apps: `hr_app` (HR v3), `live_hr` (older F1-CHROM) |
+| `src/facevitals/apps/` | Webcam apps: `hr_web` (HR v3 in the browser, the main app), `hr_app` (HR v3 in a plain window), `live_hr` (older F1-CHROM) |
 | `src/facevitals/vitals/` | HR, future SpO₂ and BP estimators |
 | `src/facevitals/contracts.py` | Typed records shared by all modules (frames, tracks, ROI observations, windows, results) |
 | `src/facevitals/io/` | Shared readers and official submission export (.mat v7.3, CSV, MP4) |

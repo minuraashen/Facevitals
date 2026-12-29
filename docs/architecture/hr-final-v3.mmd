@@ -1,5 +1,5 @@
 flowchart TD
-    IN[RGB face video<br/>recorded file or live camera] --> T
+    IN["Record 30 s of RGB face video (webcam)<br/>or use a whole recorded file"] --> T
     subgraph S1["Step 1: Find the face"]
         T[Frames and true timestamps<br/>high-speed video averaged down to 30 fps] --> L[MediaPipe Face Landmarker, 478 points, one face<br/>~10 times/s on a copy of at most 480 px<br/>dark frame, no face found: retry on enhanced copy, detection only]
         L --> S[One-Euro smoothing<br/>and interpolation to every frame]
@@ -12,11 +12,10 @@ flowchart TD
     S --> N
     R --> P[Clean up: fill gaps up to 1 s, resample to even spacing up to 30 fps, remove spikes]
     N --> P
-    P -->|face seen < 3 s| Z[No result reported]
     subgraph S3["Step 3: Extract the pulse"]
         C[CHROM<br/>1.6 s windows, each region] --> B["Band-pass 0.5-3.3 Hz<br/>10 pulse signals (2 methods x 5 regions)"]
         O[POS<br/>1.6 s windows, each region] --> B
-        M[Same band-pass on the noise references]
+        M["Noise signals, same band-pass<br/>backgrounds: POS + green, head motion"]
         B --> X["Artefact regression, per 8 s window (1 s step)<br/>subtract what the noise references explain (ridge 0.05)"]
         M --> X
     end
@@ -28,8 +27,10 @@ flowchart TD
         G --> V[Viterbi tracking<br/>smooth heart-rate path over time]
     end
     X --> F
-    V --> H["Heart rate every second<br/>(first value after 8 s)"]
-    V --> D["Final heart rate for the video<br/>median of the track (clip_hr_raw)"]
+    V -.-> H["While recording: small live value<br/>every second after ~8.5 s, marked not final"]
+    V --> Q["After recording: checks<br/>face in view >= 80 %, camera >= 9 fps, long enough"]
+    Q -->|pass| D["FINAL HEART RATE<br/>median of the track over the whole recording"]
+    Q -->|fail| Z[No result, reason shown]
     V -.->|not used| A["REMOVED: pull toward 86.65 bpm<br/>and its confidence score (fitted on SRMC)"]
     classDef core fill:#dcfce7,stroke:#3f8f5b,color:#222;
     classDef ref fill:#fff4d9,stroke:#c08a2b,color:#222;
@@ -38,6 +39,6 @@ flowchart TD
     classDef removed fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:5 5,color:#6b7280;
     class R,C,O,X,G,V core;
     class N,M ref;
-    class H,D out;
+    class D out;
     class Z failure;
-    class A removed;
+    class A,H removed;

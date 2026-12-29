@@ -2,6 +2,11 @@
 
 conda activate myenv
 cd "/Users/lahirujayaweera/projects/Facevitals 2"
+  python -m facevitals.apps.hr_web                      # the app, opens in the browser; Ctrl+C to stop
+  python -m facevitals.apps.hr_web --camera 1           # start with another camera ("Change camera" on the page also works)
+  python -m facevitals.apps.hr_web --video clip.mp4     # a recorded video (whole file)
+
+# the same measurement in a plain window, with more options
   python -m facevitals.apps.hr_app                      # webcam: SPACE = record 30 s, then the final HR
   python -m facevitals.apps.hr_app --hide-live          # no small live value while recording
   python -m facevitals.apps.hr_app --seconds 40         # another recording length (10 to 120 s)

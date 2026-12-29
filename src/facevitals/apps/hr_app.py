@@ -202,13 +202,22 @@ def render(s: Session, frame, landmarks, mirror=False, show_live=True) -> np.nda
     return c
 
 
-def camera_frames(index: int):
+def open_camera(index: int):
+    """An open capture asking for 720p at 30 fps, or None."""
     cap = cv2.VideoCapture(index)
     if not cap.isOpened():
-        raise SystemExit(f"cannot open camera {index}: try another --camera number, or allow camera access for "
-                         "your terminal (System Settings > Privacy & Security > Camera)")
+        cap.release()
+        return None
     for prop, v in ((cv2.CAP_PROP_FRAME_WIDTH, 1280), (cv2.CAP_PROP_FRAME_HEIGHT, 720), (cv2.CAP_PROP_FPS, 30)):
         cap.set(prop, v)
+    return cap
+
+
+def camera_frames(index: int):
+    cap = open_camera(index)
+    if cap is None:
+        raise SystemExit(f"cannot open camera {index}: try another --camera number, or allow camera access for "
+                         "your terminal (System Settings > Privacy & Security > Camera)")
     t0 = time.perf_counter()
     try:
         while True:
