@@ -188,10 +188,15 @@ def snr_db(grid: np.ndarray, p: np.ndarray, hr: float, fs: float) -> float:
     return float(10 * np.log10((p[sig].sum() + 1e-30) / (p[~sig].sum() + 1e-30)))
 
 
-def regress_out(s: np.ndarray, M: np.ndarray | None, ridge: float = 0.0) -> np.ndarray:
+def regress_out(s: np.ndarray, M: np.ndarray | None, ridge: float = 0.0, min_abs_corr: float = 0.0) -> np.ndarray:
     """Project the reference regressors M (n x k) out of signal s (n): least squares, or ridge with a
     penalty `ridge` relative to the regressors' (standardised) energy, so a few references cannot
-    absorb the pulse itself."""
+    absorb the pulse itself.
+
+    min_abs_corr > 0 gates the references first: only those with |corr(reference, s)| >= min_abs_corr in this
+    window are used (origin/round1-preprocessing: background regression helped where face and background shared
+    the artefact and should be inert where they did not; a reference that shares nothing only removes chance-
+    correlated parts of the pulse window). Label-free; the threshold must be chosen on the development split."""
     if M is None or M.shape[1] == 0:
         return s
     M = M - M.mean(0)
@@ -201,6 +206,14 @@ def regress_out(s: np.ndarray, M: np.ndarray | None, ridge: float = 0.0) -> np.n
         return s
     Z = M[:, keep] / sd[keep]
     y = s - s.mean()
+    if min_abs_corr > 0:
+        ys = y.std()
+        if ys <= 1e-12:
+            return s
+        r = np.abs(Z.T @ y) / (len(y) * ys)
+        if not (r >= min_abs_corr).any():
+            return s
+        Z = Z[:, r >= min_abs_corr]
     if ridge > 0:
         A = Z.T @ Z + ridge * len(y) * np.eye(Z.shape[1])
         beta = np.linalg.solve(A, Z.T @ y)

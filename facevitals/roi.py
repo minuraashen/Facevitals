@@ -10,6 +10,8 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
+from .skin_model import SkinModel
+
 REGIONS = {
     "lfh": [70, 63, 105, 66, 107, 9, 336, 296, 334, 293, 300, 333, 299, 337, 151, 108, 69, 104],   # glabella + lower medial forehead
     "ufh": [104, 69, 108, 151, 337, 299, 333, 332, 297, 338, 10, 109, 67, 103],                    # upper medial forehead
@@ -64,18 +66,21 @@ class RoiSampler:
     def __init__(self, crop_face_px: int = 192, chroma_tol: int = 12, min_keep: float = 0.3):
         self.crop_px, self.tol, self.min_keep = crop_face_px, chroma_tol, min_keep
         self.gate_c = None   # (median Cr, median Cb)
+        self.frozen = None   # SkinModel fitted at the first good keyframe (origin/round1-preprocessing)
 
     def sample(self, frame: np.ndarray, L: np.ndarray, update_gate: bool):
         """frame: BGR uint8 (degraded, full frame). L: 478x2 landmarks in frame pixels.
         Returns (means[len(ALL_NAMES),3] RGB float, counts[len(ALL_NAMES)], box, aux) where aux holds
-        fskin (RGB mean of the geometric full-face region), fskin_cnt, and skin_corr (3x3 RGB correlation
-        V^T V / N of the gated skin pixels, raw values; input of the 2SR baseline). Pixel statistics are taken
+        fskin (RGB mean of the geometric full-face region), fskin_cnt, skin_corr (3x3 RGB correlation
+        V^T V / N of the gated skin pixels, raw values; input of the 2SR baseline), and skin_frozen /
+        skin_frozen_cnt (the skin polygon with a frozen per-subject skin model instead of the adaptive gate). Pixel statistics are taken
         on the area-downscaled face crop, like every ROI here."""
         H, W = frame.shape[:2]
         x0, y0, x1, y1 = face_box(L, W, H)
         means = np.full((len(ALL_NAMES), 3), np.nan)
         counts = np.zeros(len(ALL_NAMES))
-        aux = dict(fskin=np.full(3, np.nan), fskin_cnt=0.0, skin_corr=np.full((3, 3), np.nan))
+        aux = dict(fskin=np.full(3, np.nan), fskin_cnt=0.0, skin_corr=np.full((3, 3), np.nan),
+                   skin_frozen=np.full(3, np.nan), skin_frozen_cnt=0.0)
         fw, fh = x1 - x0, y1 - y0
         if fw < 8 or fh < 8:
             return means, counts, (x0, y0, fw, fh), aux
@@ -120,6 +125,21 @@ class RoiSampler:
         if len(v) >= 4:
             means[0], counts[0] = v.mean(0), len(v)
             aux["skin_corr"] = v.T @ v / len(v)
+        # frozen skin model variant: same polygon, pixels kept by a model fitted once (on the chroma-gated pixels of
+        # the first good keyframe) and never updated
+        sel = skin & valid
+        if self.frozen is None and update_gate:
+            train = sel & gate                                     # pixels the pipeline is confident are skin
+            if train.sum() < SkinModel.MIN_TRAIN:
+                train = sel
+            if train.sum() >= SkinModel.MIN_TRAIN:
+                self.frozen = SkinModel.fit(crop[train][:, ::-1])
+        if self.frozen is not None and sel.sum() >= 4:
+            px = crop[sel][:, ::-1].astype(np.float64)
+            k = self.frozen.keep(px)
+            if k.sum() < self.min_keep * len(px):                   # model rejects most of the face: skip it
+                k[:] = True
+            aux["skin_frozen"], aux["skin_frozen_cnt"] = px[k].mean(0), float(k.sum())
         fs_mask = fskin_mask(Lc, crop.shape[:2])
         fs_ok = fs_mask & (crop.min(2) > FSKIN_DARK_MAX) & (crop.max(2) < FSKIN_BRIGHT_MIN)
         if fs_ok.sum() >= 4:

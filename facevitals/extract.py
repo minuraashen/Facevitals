@@ -103,6 +103,8 @@ class Traces:
     fskin: list = field(default_factory=list)         # geometric full-face region RGB mean (skin-ROI ablation)
     fskin_cnt: list = field(default_factory=list)
     skin_corr: list = field(default_factory=list)     # 3x3 RGB correlation of the skin pixels (2SR baseline)
+    skin_frozen: list = field(default_factory=list)   # skin polygon with a frozen skin model (skin-ROI ablation)
+    skin_frozen_cnt: list = field(default_factory=list)
     meta: dict = field(default_factory=dict)
 
     def arrays(self) -> dict:
@@ -114,7 +116,9 @@ class Traces:
                     kf_pts=np.array(self.kf_pts, np.float32).reshape(-1, len(ROI_POINT_IDX), 2),
                     kf_idx=np.array(ROI_POINT_IDX, np.int32),
                     fskin=np.array(self.fskin, float).reshape(-1, 3), fskin_cnt=np.array(self.fskin_cnt, float),
-                    skin_corr=np.array(self.skin_corr, float).reshape(-1, 3, 3))
+                    skin_corr=np.array(self.skin_corr, float).reshape(-1, 3, 3),
+                    skin_frozen=np.array(self.skin_frozen, float).reshape(-1, 3),
+                    skin_frozen_cnt=np.array(self.skin_frozen_cnt, float))
 
     def save(self, path: str):
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
@@ -174,10 +178,12 @@ class _Branch:
             tr.motion.append(np.full(4, np.nan)); tr.box.append(np.full(4, np.nan))
             tr.face_ok.append(False); tr.enhanced.append(enh)
             tr.fskin.append(np.full(3, np.nan)); tr.fskin_cnt.append(0.0); tr.skin_corr.append(np.full((3, 3), np.nan))
+            tr.skin_frozen.append(np.full(3, np.nan)); tr.skin_frozen_cnt.append(0.0)
             if self.on_frame: self.on_frame(frame, t, None, None)
             return
         means, counts, box, aux = self.sampler.sample(frame, L, update_gate=ok)
         tr.fskin.append(aux["fskin"]); tr.fskin_cnt.append(aux["fskin_cnt"]); tr.skin_corr.append(aux["skin_corr"])
+        tr.skin_frozen.append(aux["skin_frozen"]); tr.skin_frozen_cnt.append(aux["skin_frozen_cnt"])
         means[-1] = frame_mean(small, np.array(box, float) * s)
         tr.t.append(t); tr.rgb.append(means); tr.cnt.append(counts); tr.motion.append(motion_features(L))
         tr.box.append(np.array(box, float)); tr.face_ok.append(ok); tr.enhanced.append(enh)

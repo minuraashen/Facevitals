@@ -42,11 +42,15 @@ class BackEndConfig:
     skin_floor: float = 0.4            # minimum weight of the full-skin ROI in the fusion
     skin_roi: str = "gated"            # "gated": face oval minus holes with the adaptive chroma gate (default)
                                        # "geometric": the ungated, eroded full-face region "fskin" (ablation; from
-                                       # origin/round1-setup-lahiru D50). Needs traces extracted after 30 Dec 2026.
+                                       # origin/round1-setup-lahiru D50)
+                                       # "frozen": the same polygon as "gated" with a per-subject skin model fitted
+                                       # once and frozen (origin/round1-preprocessing). Both need traces
+                                       # extracted after 30 Dec 2026.
     roi_softmax_db: float = 3.0        # temperature of the SNR-based ROI weighting (dB)
     coherence: bool = False            # in-phase cross-spectral fusion of sub-ROIs (Architecture C), CV-gated
     regress: tuple = ("bg", "motion")  # artefact references regressed out per window
     regress_ridge: float = 0.0         # ridge penalty (0 = ordinary least squares)
+    ref_min_corr: float = 0.0          # per-window correlation gate on the references (0 = off; dsp.regress_out)
     gop_comb: str = "regress"          # "regress" | "comb" | "off": codec frame-type pumping (C5), docs/14 §3
     prior_gamma: float = 0.0           # exponent of the population HR prior (0 = raw physics only)
     prior_mu: float = 89.0             # set from the TRAINING split only

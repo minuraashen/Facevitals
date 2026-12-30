@@ -89,10 +89,12 @@ def prepare(tr: dict, cfg: BackEndConfig):
     """Uniform-grid traces from a cached trace dict. Returns (fs, tu, rgb[T,R,3], motion[T,4], valid_frac, info)."""
     t, rgb, motion = tr["t"].astype(float), tr["rgb"].astype(float), tr["motion"].astype(float)
     info = {}
-    if cfg.skin_roi == "geometric":                        # skin-region ablation: swap in the ungated region
-        if "fskin" not in tr or len(tr["fskin"]) != len(t):
-            raise ValueError("skin_roi='geometric' needs traces with 'fskin' (re-extract them)")
-        rgb[:, IDX["skin"]] = tr["fskin"]
+    alt = {"geometric": "fskin", "frozen": "skin_frozen"}       # skin-region ablation: swap the full-skin ROI
+    if cfg.skin_roi in alt:
+        key = alt[cfg.skin_roi]
+        if key not in tr or len(tr[key]) != len(t):
+            raise ValueError(f"skin_roi={cfg.skin_roi!r} needs traces with {key!r} (re-extract them)")
+        rgb[:, IDX["skin"]] = tr[key]
     elif cfg.skin_roi != "gated":
         raise ValueError(f"unknown skin_roi {cfg.skin_roi!r}")
     native = 1.0 / np.median(np.diff(t)) if len(t) > 2 else np.nan
@@ -247,7 +249,7 @@ def estimate(tr: dict, cfg: BackEndConfig, keep_bvp: bool = True) -> HRResult | 
         Mw = Mref[sl] if Mref is not None else None
         spec, snrs = {}, {}
         for (m, r), b in bvps.items():
-            x = dsp.regress_out(b[sl], Mw, cfg.regress_ridge)
+            x = dsp.regress_out(b[sl], Mw, cfg.regress_ridge, cfg.ref_min_corr)
             p = dsp.window_spectrum(x, fs, grid)
             spec[(m, r)] = p
             snrs[(m, r)] = dsp.snr_db(grid, p, grid[np.argmax(p)], fs)
@@ -274,7 +276,7 @@ def estimate(tr: dict, cfg: BackEndConfig, keep_bvp: bool = True) -> HRResult | 
             Mh = harm["refs"][sl] if harm["refs"] is not None else None
             h2 = np.zeros(len(grid))
             for m, mw in zip(cfg.methods, cfg.method_weights):
-                xh = dsp.regress_out(harm["bvp"][m][sl], Mh, cfg.regress_ridge)
+                xh = dsp.regress_out(harm["bvp"][m][sl], Mh, cfg.regress_ridge, cfg.ref_min_corr)
                 ph = dsp.window_spectrum(xh, fs, harm["grid2"])
                 h2 += mw * ph / (ph.sum() + 1e-30)
             # multiplicative: a candidate needs power at f AND at 2f (an additive term lets f/2 collect the
@@ -285,7 +287,7 @@ def estimate(tr: dict, cfg: BackEndConfig, keep_bvp: bool = True) -> HRResult | 
         if cfg.coherence and len(sub) >= 2:                 # in-phase cross-spectral fusion (Architecture C)
             Xs = []
             for r in sub:
-                x = dsp.regress_out(bvps[(cfg.methods[0], r)][sl], Mw, cfg.regress_ridge)
+                x = dsp.regress_out(bvps[(cfg.methods[0], r)][sl], Mw, cfg.regress_ridge, cfg.ref_min_corr)
                 n = len(x)
                 nfft = int(2 ** np.ceil(np.log2(max(n, 60.0 * fs / 0.5))))
                 F = np.fft.rfft((x - x.mean()) * np.hanning(n), nfft)

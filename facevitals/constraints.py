@@ -189,7 +189,7 @@ def ondevice_traces(a: dict, fps: float = 10.0) -> dict:
         for kk in ("rgb", "cnt", "motion", "box"):
             out[kk] = np.stack([np.nanmean(a[kk][g], 0) for g in groups])
         # ablation / baseline-only arrays (not used by our method, so not counted in the payload below)
-        for kk in ("fskin", "fskin_cnt", "skin_corr"):
+        for kk in ("fskin", "fskin_cnt", "skin_corr", "skin_frozen", "skin_frozen_cnt"):
             if kk in a and len(a[kk]) == len(t):
                 out[kk] = np.stack([np.nanmean(a[kk][g], 0) for g in groups])
             else:
