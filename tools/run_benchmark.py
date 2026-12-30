@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from facevitals.bench import TEXTBOOK, evaluate                      # noqa: E402
+from facevitals.bench import BASELINES, evaluate                      # noqa: E402
 from facevitals.config import REPO                                   # noqa: E402
 from facevitals.constraints import ONDEVICE, ondevice_traces, parse_condition  # noqa: E402
 from facevitals.datasets import get_recordings, list_datasets        # noqa: E402
@@ -109,7 +109,7 @@ def main():
         df.to_csv(out_dir / f"{cond}_videos.csv", index=False)
         wdf = pd.concat(wins, ignore_index=True)
         wdf.to_csv(out_dir / f"{cond}_windows.csv", index=False)
-        for m in ("ours",) + TEXTBOOK:
+        for m in ("ours",) + BASELINES:
             summary.append(dict(condition=cond, method=m, protocol="video", **toolbox_summary(df[m], df.ref_hr)))
         summary.append(dict(condition=cond, method="ours", protocol="window",
                             **toolbox_summary(wdf.est, wdf.ref)))

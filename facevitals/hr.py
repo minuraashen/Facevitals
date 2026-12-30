@@ -89,6 +89,12 @@ def prepare(tr: dict, cfg: BackEndConfig):
     """Uniform-grid traces from a cached trace dict. Returns (fs, tu, rgb[T,R,3], motion[T,4], valid_frac, info)."""
     t, rgb, motion = tr["t"].astype(float), tr["rgb"].astype(float), tr["motion"].astype(float)
     info = {}
+    if cfg.skin_roi == "geometric":                        # skin-region ablation: swap in the ungated region
+        if "fskin" not in tr or len(tr["fskin"]) != len(t):
+            raise ValueError("skin_roi='geometric' needs traces with 'fskin' (re-extract them)")
+        rgb[:, IDX["skin"]] = tr["fskin"]
+    elif cfg.skin_roi != "gated":
+        raise ValueError(f"unknown skin_roi {cfg.skin_roi!r}")
     native = 1.0 / np.median(np.diff(t)) if len(t) > 2 else np.nan
     fs = float(min(30.0, round(native)))
     info["fs_native"] = native

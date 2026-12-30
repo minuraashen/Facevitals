@@ -14,17 +14,37 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import dsp
+from . import baselines, dsp
 from .config import BackEndConfig
 from .datasets.base import Reference
 from .hr import IDX, estimate, prepare
 from .reference import TOOLBOX_BAND, fft_hr, video_hr, window_hr
 
 TEXTBOOK = ("green", "chrom", "pos")
+# label-free baselines ported from origin/round1-setup-lahiru (facevitals/baselines.py)
+EXTRA = ("omit", "asf_pos", "asf_chrom", "green_ssa", "2sr")
+BASELINES = TEXTBOOK + EXTRA
+
+
+def _uniform_corr(arrays: dict, fs: float) -> np.ndarray | None:
+    """Skin-pixel correlation matrices on a uniform grid (gaps interpolated), or None if not in the traces."""
+    c = arrays.get("skin_corr")
+    t = np.asarray(arrays["t"], float)
+    if c is None or len(c) != len(t):
+        return None
+    c = c.reshape(len(t), 9)
+    ok = np.all(np.isfinite(c), axis=1)
+    if ok.sum() < 3 * fs:
+        return None
+    first, last = np.flatnonzero(ok)[[0, -1]]
+    tt = t[first:last + 1]
+    cc = np.stack([np.interp(tt, t[ok], c[ok, j]) for j in range(9)], 1)
+    _, cu = dsp.resample_uniform(tt, cc, fs)
+    return cu.reshape(-1, 3, 3)
 
 
 def textbook_hr(arrays: dict, cfg: BackEndConfig, method: str, band=TOOLBOX_BAND) -> float:
-    """One projection on the full-skin mask, no artefact regression or fusion, toolbox HR on the whole span."""
+    """One method on the full-skin mask, no artefact regression or fusion, toolbox HR on the whole span."""
     prep = prepare({k: (v.copy() if isinstance(v, np.ndarray) else v) for k, v in arrays.items()}, cfg)
     if prep is None:
         return float("nan")
@@ -36,8 +56,23 @@ def textbook_hr(arrays: dict, cfg: BackEndConfig, method: str, band=TOOLBOX_BAND
         x = dsp.chrom(rgb, fs, cfg.proj_win_s, band[0], band[1])
     elif method == "pos":
         x = dsp.pos(rgb, fs, cfg.proj_win_s)
+    elif method == "omit":
+        x = baselines.omit(rgb, fs)
+    elif method == "asf_pos":
+        x = baselines.asf_project(rgb, fs, lambda c, f: dsp.pos(c, f, cfg.proj_win_s))
+    elif method == "asf_chrom":
+        x = baselines.asf_project(rgb, fs, lambda c, f: dsp.chrom(c, f, cfg.proj_win_s, band[0], band[1]))
+    elif method == "green_ssa":
+        x = baselines.green_ssa(rgb, fs)
+    elif method == "2sr":
+        corr = _uniform_corr(arrays, fs)
+        if corr is None:
+            return float("nan")
+        x = baselines.twosr(corr, fs)
     else:
         raise ValueError(method)
+    if not np.any(x):
+        return float("nan")
     return fft_hr(x, fs, band)
 
 
@@ -57,6 +92,6 @@ def evaluate(arrays: dict, ref: Reference, cfg: BackEndConfig, band=TOOLBOX_BAND
                    motion_s=res.features.get("motion_s", np.nan))
         win = min(cfg.win_s, max(span - 1.0, 4.0))
         windows = dict(t=res.t, est=res.hr, ref=window_hr(ref, res.t, win, band=band))
-    for m in TEXTBOOK:
+    for m in BASELINES:
         row[m] = textbook_hr(arrays, cfg, m, band)
     return row, windows

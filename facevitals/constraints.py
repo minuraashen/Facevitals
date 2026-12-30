@@ -9,6 +9,7 @@ C5  low bandwidth (<= 500 kbps, <= 10 fps): real H.264 encode with ffmpeg (image
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import tempfile
 
@@ -157,7 +158,20 @@ def c5_encode(src: str, opts: list[str], cfg: C5Config, out_dir: str | None = No
         if p["achieved_kbps"] is None or p["achieved_kbps"] <= limit:
             break
         target *= 0.9 * limit / p["achieved_kbps"]                                              # re-encode lower
+    p["frame_types"] = frame_types(out)     # display-order I/P/B pattern, for tools/codec_diagnostic.py
     return out, p
+
+
+def parse_frame_types(showinfo_log: str) -> str:
+    """Picture types ('I', 'P', 'B') in display order from an ffmpeg `-vf showinfo` log."""
+    return "".join(re.findall(r"\bn:\s*\d+.*?\btype:([IPB])", showinfo_log))
+
+
+def frame_types(path: str) -> str:
+    """Decode `path` once with ffmpeg's showinfo filter (ffprobe is not bundled with imageio-ffmpeg)."""
+    r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-nostats", "-i", path, "-an", "-vf", "showinfo",
+                        "-f", "null", "-"], capture_output=True, text=True, errors="replace")
+    return parse_frame_types(r.stderr)
 
 
 def ondevice_traces(a: dict, fps: float = 10.0) -> dict:
@@ -174,6 +188,12 @@ def ondevice_traces(a: dict, fps: float = 10.0) -> dict:
         out["t"] = np.array([t[g].mean() for g in groups])
         for kk in ("rgb", "cnt", "motion", "box"):
             out[kk] = np.stack([np.nanmean(a[kk][g], 0) for g in groups])
+        # ablation / baseline-only arrays (not used by our method, so not counted in the payload below)
+        for kk in ("fskin", "fskin_cnt", "skin_corr"):
+            if kk in a and len(a[kk]) == len(t):
+                out[kk] = np.stack([np.nanmean(a[kk][g], 0) for g in groups])
+            else:
+                out.pop(kk, None)
     out["face_ok"] = np.array([a["face_ok"][g].mean() >= 0.5 for g in groups])
     out["enhanced"] = np.array([a["enhanced"][g].any() for g in groups])
     out["kf_t"], out["kf_pts"] = np.zeros(0), np.zeros((0, a["kf_pts"].shape[1] if "kf_pts" in a else 0, 2), np.float32)

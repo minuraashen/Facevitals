@@ -40,6 +40,9 @@ class BackEndConfig:
     method_weights: tuple = (0.7, 0.3)
     rois: tuple = ("skin", "lfh", "ufh", "rmal", "lmal")
     skin_floor: float = 0.4            # minimum weight of the full-skin ROI in the fusion
+    skin_roi: str = "gated"            # "gated": face oval minus holes with the adaptive chroma gate (default)
+                                       # "geometric": the ungated, eroded full-face region "fskin" (ablation; from
+                                       # origin/round1-setup-lahiru D50). Needs traces extracted after 30 Dec 2026.
     roi_softmax_db: float = 3.0        # temperature of the SNR-based ROI weighting (dB)
     coherence: bool = False            # in-phase cross-spectral fusion of sub-ROIs (Architecture C), CV-gated
     regress: tuple = ("bg", "motion")  # artefact references regressed out per window

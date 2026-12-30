@@ -103,6 +103,9 @@ If more than UBFC-rPPG and a small MCD subset is wanted, a **1–2 TB external U
 
 ### 4.3 Baselines
 - **Same front end, textbook back end:** GREEN, CHROM, POS (`facevitals/bench.py`). This isolates the gain of our back end.
+- **More label-free baselines on the same front end** (`facevitals/baselines.py`, ported 30 Dec 2026 from the teammate branch `origin/round1-setup-lahiru`): OMIT, ASF+POS, ASF+CHROM, GREEN+SSA and 2SR (from per-frame skin-pixel correlation matrices). ASF and SSA are defined per analysis window, so they run on 10 s windows with 50 % overlap-add, then one toolbox FFT HR per recording like the others. PRISM (training-free, arXiv 2511.21903) still has to be reimplemented.
+- **Skin-region ablation:** `BackEndConfig.skin_roi = "geometric"` swaps the chroma-gated full-skin ROI for the ungated, eroded full-face region (also from that branch).
+- **Codec artefact:** `tools/codec_diagnostic.py` (ported and generalised from the same branch) measures the B-frame frame-type pumping at fs/4 (2.5 Hz = 150 bpm at 10 fps): in-band power share per colour channel and projection, phase test by frame index mod 4 and by recorded picture type. On the synthetic clip (`tools/make_synthetic.py`, implementation check only), with x264 B-frames at 10 fps, GREEN and our method stayed on the pulse, while CHROM, POS, OMIT, ASF+POS/CHROM and 2SR all locked onto 151 bpm. This has to be confirmed on real data.
 - **rPPG-Toolbox unsupervised implementations** on their own face crops: GREEN, ICA, CHROM, POS, PBV, LGI, OMIT. These are the numbers reviewers know.
 - **Pretrained deep models, cross-dataset only** (rPPG-Toolbox checkpoints): PhysNet, TS-CAN, EfficientPhys, DeepPhys, PhysFormer, RhythmFormer, FactorizePhys, PhysMamba where available.
   - **Leakage rule:** never test a checkpoint on the dataset it was trained on. For example, PURE- or SCAMPS-trained checkpoints are tested on UBFC-rPPG; UBFC-trained checkpoints are tested on MCD-rPPG and LGI-PPGI.

@@ -23,6 +23,17 @@ HOLES = {
     "leye": [300, 293, 334, 296, 336, 285, 417, 465, 357, 350, 349, 348, 347, 346, 340, 265, 353, 276, 283, 282, 295],
     "mouth": [57, 186, 92, 165, 167, 164, 393, 391, 322, 410, 287, 273, 335, 406, 313, 18, 83, 182, 106, 43],
 }
+# Geometric full-face region "fskin" (ported from origin/round1-setup-lahiru roi/full_skin.py, D50, which took it
+# from origin/round1-preprocessing): the oval minus the convex hulls of each eye+brow and of the lips, eroded by
+# round(0.02 x min(face w, h)), no colour gate. Stored beside the traces for the skin-region ablation
+# (BackEndConfig.skin_roi = "geometric"); our default "skin" ROI keeps the adaptive chroma gate.
+RIGHT_EYE_BROW = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246,
+                  70, 63, 105, 66, 107, 55, 65, 52, 53, 46]
+LEFT_EYE_BROW = [263, 249, 390, 373, 374, 380, 381, 382, 362, 398, 384, 385, 386, 387, 388, 466,
+                 300, 293, 334, 296, 336, 285, 295, 282, 283, 276]
+LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185]
+FSKIN_ERODE = 0.02
+FSKIN_DARK_MAX, FSKIN_BRIGHT_MIN = 5, 250                  # pixel dropped if any channel <= 5 or >= 250
 ROI_NAMES = ["skin", "lfh", "ufh", "rmal", "lmal"]          # signal ROIs
 REF_NAMES = ["bg_l", "bg_r", "frame"]                      # artefact references
 ALL_NAMES = ROI_NAMES + REF_NAMES
@@ -56,14 +67,18 @@ class RoiSampler:
 
     def sample(self, frame: np.ndarray, L: np.ndarray, update_gate: bool):
         """frame: BGR uint8 (degraded, full frame). L: 478x2 landmarks in frame pixels.
-        Returns (means[len(ALL_NAMES),3] RGB float, counts[len(ALL_NAMES)], box)."""
+        Returns (means[len(ALL_NAMES),3] RGB float, counts[len(ALL_NAMES)], box, aux) where aux holds
+        fskin (RGB mean of the geometric full-face region), fskin_cnt, and skin_corr (3x3 RGB correlation
+        V^T V / N of the gated skin pixels, raw values; input of the 2SR baseline). Pixel statistics are taken
+        on the area-downscaled face crop, like every ROI here."""
         H, W = frame.shape[:2]
         x0, y0, x1, y1 = face_box(L, W, H)
         means = np.full((len(ALL_NAMES), 3), np.nan)
         counts = np.zeros(len(ALL_NAMES))
+        aux = dict(fskin=np.full(3, np.nan), fskin_cnt=0.0, skin_corr=np.full((3, 3), np.nan))
         fw, fh = x1 - x0, y1 - y0
         if fw < 8 or fh < 8:
-            return means, counts, (x0, y0, fw, fh)
+            return means, counts, (x0, y0, fw, fh), aux
         q = min(1.0, self.crop_px / fw)
         crop = frame[y0:y1, x0:x1]
         if q < 1:
@@ -89,16 +104,26 @@ class RoiSampler:
             g2 = valid & (np.abs(cr - self.gate_c[0]) < self.tol) & (np.abs(cb - self.gate_c[1]) < self.tol)
             gate = g2
 
-        def mean_of(mask):
+        def pixels_of(mask):
             m = mask & gate
             if m.sum() < self.min_keep * max((mask & valid).sum(), 1):
                 m = mask & valid                                   # gate too strict (e.g. very dark): skip it
-            n = int(m.sum())
-            if n < 4:
-                return np.full(3, np.nan), 0
-            return crop[m].astype(np.float64).mean(0)[::-1], n   # BGR -> RGB
+            return crop[m].astype(np.float64)[:, ::-1]             # BGR -> RGB
 
-        means[0], counts[0] = mean_of(skin)
+        def mean_of(mask):
+            v = pixels_of(mask)
+            if len(v) < 4:
+                return np.full(3, np.nan), 0
+            return v.mean(0), len(v)
+
+        v = pixels_of(skin)
+        if len(v) >= 4:
+            means[0], counts[0] = v.mean(0), len(v)
+            aux["skin_corr"] = v.T @ v / len(v)
+        fs_mask = fskin_mask(Lc, crop.shape[:2])
+        fs_ok = fs_mask & (crop.min(2) > FSKIN_DARK_MAX) & (crop.max(2) < FSKIN_BRIGHT_MIN)
+        if fs_ok.sum() >= 4:
+            aux["fskin"], aux["fskin_cnt"] = crop[fs_ok].astype(np.float64).mean(0)[::-1], float(fs_ok.sum())
         for k, name in enumerate(ROI_NAMES[1:], start=1):
             m = np.zeros(crop.shape[:2], np.uint8)
             cv2.fillPoly(m, [Lc[REGIONS[name]]], 1)
@@ -112,7 +137,25 @@ class RoiSampler:
                 patch = cv2.resize(frame[by0:by1, bx0:bx0 + bw], (16, 16), interpolation=cv2.INTER_AREA)
                 means[k] = patch.reshape(-1, 3).mean(0)[::-1]
                 counts[k] = bw * (by1 - by0)
-        return means, counts, (x0, y0, fw, fh)
+        return means, counts, (x0, y0, fw, fh), aux
+
+
+def fskin_mask(Lc: np.ndarray, hw: tuple, min_pixels: int = 50) -> np.ndarray:
+    """Geometric full-face mask on an image of size hw from integer landmarks Lc (478 x 2): oval filled in
+    boundary order, minus the convex hulls of each eye+brow and of the lips, then an elliptical erosion of
+    radius round(FSKIN_ERODE x min(oval w, h)); the uneroded mask is kept if erosion leaves < min_pixels."""
+    mask = np.zeros(hw, np.uint8)
+    cv2.fillPoly(mask, [Lc[OVAL].astype(np.int32)], 1)
+    for ring in (RIGHT_EYE_BROW, LEFT_EYE_BROW, LIPS):
+        cv2.fillPoly(mask, [cv2.convexHull(Lc[ring].astype(np.int32))], 0)
+    ov = Lc[OVAL]
+    r = round(min(np.ptp(ov[:, 0]), np.ptp(ov[:, 1])) * FSKIN_ERODE)
+    if r >= 1:
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
+        er = cv2.erode(mask, k, borderType=cv2.BORDER_CONSTANT, borderValue=0)
+        if int(er.sum()) >= min_pixels:
+            mask = er
+    return mask.astype(bool)
 
 
 def frame_mean(frame_small: np.ndarray, box_small=None) -> np.ndarray:

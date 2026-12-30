@@ -31,6 +31,7 @@ Settings: `facevitals/config.py`, overridden by `config/method.json`. Nothing in
 | Datasets found | `python tools/run_benchmark.py --list` |
 | Benchmark (all default degradations) | `python tools/run_benchmark.py --dataset ubfc-rppg2` |
 | Quick smoke test | `python tools/run_benchmark.py --dataset ubfc-rppg2 --conditions base --limit 2` |
+| Codec frame-type artefact diagnostic (B-frames at 10 fps) | `python tools/codec_diagnostic.py --dataset ubfc-rppg2 --limit 6` |
 | Store uncompressed videos losslessly | `python tools/compress_lossless.py <folder> --delete-original` |
 | Known-answer synthetic check | `python tools/make_synthetic.py --image <face photo> --out <dir>`, then run the benchmark with `FACEVITALS_DATA=<dir>` |
 | Tests | `python -m pytest tests` |
@@ -43,9 +44,10 @@ Settings: `facevitals/config.py`, overridden by `config/method.json`. Nothing in
 ```
 facevitals/            package: video, constraints (degradations), extract + roi (front end), dsp + hr (back end),
                        reference (toolbox-compatible reference HR), bench (per-recording evaluation),
+                       baselines (OMIT, ASF, GREEN+SSA, 2SR; ported from origin/round1-setup-lahiru),
                        metrics, quality (confidence), pipeline, live (frame-by-frame engine)
 facevitals/datasets/   public dataset loaders (registry; UBFC-rPPG so far)
-tools/                 benchmark runner, lossless storage, synthetic check, deep baselines (to be ported)
+tools/                 benchmark runner, codec diagnostic, lossless storage, synthetic check, deep baselines (to be ported)
 config/method.json     structural back-end settings (no fitted values)
 docs/                  research plan, datasets, literature review
 paper/refs.bib         bibliography
