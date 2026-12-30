@@ -7,8 +7,12 @@ import cv2
 import numpy as np
 import pytest
 
-from facevitals.benchmarks.face_detection import DETECTION_COLUMNS, apply_condition, select_clips
-from facevitals.benchmarks.face_detection_metrics import (
+from facevitals.benchmarks.round1.face_detection import (
+    DETECTION_COLUMNS,
+    apply_condition,
+    select_clips,
+)
+from facevitals.benchmarks.round1.face_detection_metrics import (
     agreement,
     detection_rates,
     iou,
@@ -17,7 +21,7 @@ from facevitals.benchmarks.face_detection_metrics import (
     speed,
     threshold_curve,
 )
-from facevitals.benchmarks.face_detection_report import build_report
+from facevitals.benchmarks.round1.face_detection_report import build_report
 
 
 def manifest_rows():

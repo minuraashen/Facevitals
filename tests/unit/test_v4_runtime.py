@@ -44,7 +44,7 @@ def test_extractor_pool_equals_union_mean_and_needs_every_component():
 
 
 def test_pool_stats_matches_benchmark_projection():
-    from facevitals.benchmarks.hr_spatial import project
+    from facevitals.benchmarks.round1.hr_spatial import project
 
     ids = tuple(RoiId(f"patch_{i:02d}") for i in range(3))
     rng = np.random.default_rng(1)

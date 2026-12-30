@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from facevitals.benchmarks.hr_sweep import decide, parse_variant
+from facevitals.benchmarks.round1.hr_sweep import decide, parse_variant
 from facevitals.evaluation import bootstrap_ci, bootstrap_diff_ci
 from facevitals.runtime import apply_overrides
 

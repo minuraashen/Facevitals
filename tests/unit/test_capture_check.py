@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from facevitals.benchmarks.capture_check import _common_jumps, _hit_share, kf_targets
+from facevitals.benchmarks.round1.capture_check import _common_jumps, _hit_share, kf_targets
 
 
 def test_common_jump_needs_all_rois_same_sign_and_low_motion():

@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from facevitals.benchmarks import hr_temporal_model as T
+from facevitals.benchmarks.round1 import hr_temporal_model as T
 
 
 def test_resample_marks_long_gaps_invalid_and_interpolates_short_ones():

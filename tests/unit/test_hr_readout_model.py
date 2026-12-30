@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from facevitals.benchmarks import hr_readout_model as H
+from facevitals.benchmarks.round1 import hr_readout_model as H
 
 
 def test_clip_features_thirds_spread_and_valid_fraction():

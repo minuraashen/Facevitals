@@ -1,0 +1,60 @@
+digraph HrF1PlusV11 {
+ graph [rankdir=TB,bgcolor="white",pad=.3,nodesep=.35,ranksep=.42,compound=true,labeljust=l,label="FaceVitals | F1+ v1.1 (tested, not adopted, D97) = F1+ v1.0 + movement check",labelloc=t,fontsize=20,fontname="DejaVu Sans"];
+ node [shape=box,style="rounded,filled",fillcolor="#e8f0fb",color="#52749c",fontname="DejaVu Sans",fontsize=11,margin=".17,.10"];
+ edge [color="#687b90",arrowsize=.65,fontname="DejaVu Sans",fontsize=9];
+
+ IN [label="Recorded RGB face video\n(experiment; F1+ v1.0 stays the candidate, the app uses HR v3)"];
+
+ subgraph cluster_face {
+  label="Step 1: Find the face"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  T [label="Frames + true timestamps"];
+  L [label="MediaPipe face detector, every frame\non a copy of at most 320 px"];
+  K [label="Kalman tracker, locks one face\nlargest, most central face in the first second"];
+  S [label="MediaPipe Face Landmarker, 478 points, every frame\non a face crop of at most 320 px"];
+  T->L->K->S;
+ }
+
+ subgraph cluster_colour {
+  label="Step 2: Measure colour"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  R [width=4.9,label="1 skin region: full face, mean RGB per frame\nno eyes, brows, mouth · edge trimmed 2 %\ntoo dark or saturated pixels removed",fillcolor="#dcfce7",color="#3f8f5b"];
+ N [label="NEW: movement measurements (no pulse)\nhead position, size, tilt, turn\n2 background patches · frame outside the face",fillcolor="#fff4d9",color="#c08a2b",penwidth=2];
+  {rank=same; R;N}
+ }
+
+ P [label="Last 10 s of colour, updated every 1 s\nbridge short holes (≤ 0.5 s, ≤ 10 %) · resample to even spacing\nrestart if the face changes or a gap is longer than 0.5 s"];
+
+ subgraph cluster_pulse {
+  label="Step 3: Pulse, 2 ways"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  C [label="CHROM\n1.6 s pieces, half overlapping, joined together",fillcolor="#dcfce7",color="#3f8f5b"];
+  O [label="POS\n1.6 s sliding pieces, joined together",fillcolor="#dcfce7",color="#3f8f5b"];
+  B [label="Same clean-up for both\nremove slow drift (below ~0.5 Hz) · band-pass 0.7–3.0 Hz\n2 pulse signals"];
+  C->B; O->B;
+ }
+
+ subgraph cluster_move {
+  label="Step 4: Movement check"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#7a52b3";
+  W [label="NEW: how much does the head move at pulse speed?\nin each 10 s window, against the eye distance",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
+  W1 [label="Little (≤ 1 %)\nchange nothing",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
+  W2 [label="Clear (1–10 %)\nremove what matches the movement\nfrom both pulse signals (ridge 0.05)",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
+  W3 [label="Too much (> 10 %)\nskip this window",fillcolor="#fde2e2",color="#b45454",penwidth=2];
+  W->W1; W->W2; W->W3 [color="#b45454"];
+ }
+
+ subgraph cluster_hr {
+  label="Step 5: Heart rate"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  F [width=4.9,label="Spectrum of each 10 s signal, 42–180 bpm"];
+  G [label="Blend the two spectra\nweighted geometric mean, CHROM 0.7 / POS 0.3\na peak supported by both methods wins",fillcolor="#dcfce7",color="#3f8f5b"];
+  V [label="Viterbi tracking\nsmooth heart-rate path over time\nstarts again after a lost face or skipped window",fillcolor="#dcfce7",color="#3f8f5b"];
+  F->G->V;
+ }
+
+ Q [label="Enough good windows?\nat least half of the windows kept"];
+ D [label="FINAL HEART RATE\nmedian of the track over the whole recording",fillcolor="#bbf7d0",color="#3f8f5b",penwidth=2];
+ Z [label="No result\n\"Please hold still and record again\"",fillcolor="#fde2e2",color="#b45454"];
+ A [label="LEFT OUT, still only in HR v3\nnoise regression always on (mixed results)\nseparate forehead and cheek regions · One-Euro smoothing",style="rounded,dashed,filled",fillcolor="#f3f4f6",color="#9ca3af",fontcolor="#6b7280"];
+
+ IN->T; S->R; S->N; R->P; P->C; P->O; B->W; N->W; W1->F; W2->F; V->Q;
+ Q->D [label=" yes"];
+ Q->Z [label=" no",color="#b45454",fontcolor="#b45454"];
+ V->A [style=dashed,color="#9ca3af",label=" not used",fontcolor="#6b7280"];
+}

@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 
 from facevitals.apps.hr_app import H, Session, W, render
-from facevitals.hr_v3.hr import estimate
-from facevitals.hr_v3.pipeline import load_config
-from facevitals.hr_v3.roi import ALL_NAMES, REF_NAMES
+from facevitals.methods.hr_v3.hr import estimate
+from facevitals.methods.hr_v3.pipeline import load_config
+from facevitals.methods.hr_v3.roi import ALL_NAMES, REF_NAMES
 
 
 def traces(bpm: float, fs: float = 30.0, seconds: float = 25.0, artefact_bpm: float | None = None) -> dict:

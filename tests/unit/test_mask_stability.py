@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from facevitals.benchmarks.mask_stability import frame_step, similarity
+from facevitals.benchmarks.round1.mask_stability import frame_step, similarity
 
 
 def test_similarity_recovers_transform():

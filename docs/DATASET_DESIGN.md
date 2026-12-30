@@ -68,7 +68,7 @@ Other notes: nine rows have a pulse pressure under 25 mmHg (possibly real). Ward
 
 Open questions sent to the organizer: issues 1–3, 6–8 and 10; the lux values for Bright/Med/Dim; the unnamed Abnormal columns; whether a PR time series exists; and the data-collection protocol (IEC/23/FEB/177/08). (The meaning of Task1/2/3 is answered above.)
 
-Further questions (2026-12-01), prompted by the HR diagnostic (`docs/ROUND1_WORKPLAN.md`: the same pipeline reaches MAE ~2 bpm on UBFC but ~12.5 on SRMC, no better than always predicting 84 bpm, and Resting clips fail as much as task clips):
+Further questions (2026-12-01), prompted by the HR diagnostic (`docs/archive/round1/ROUND1_WORKPLAN.md`: the same pipeline reaches MAE ~2 bpm on UBFC but ~12.5 on SRMC, no better than always predicting 84 bpm, and Resting clips fail as much as task clips):
 
 - **Reference:** the PR device and whether it was worn during recording; whether GT is an average (over which interval, how computed) or a single reading (when, relative to the video); for task clips, the delay between the end of exercise and the video start, and video length; whether the per-second PR series or PPG waveform exists, even for a subset; for Resting clips, the rest time before recording and whether the reading was taken under the same conditions.
 - **Video files:** phone models and camera apps; whether exposure / white balance were locked, and stabilisation, HDR, beauty or night modes used; whether the shared files are camera originals or re-encoded for sharing (they average ~0.15 bits/pixel) and whether originals can be shared; why formats vary (848×480 at 20 fps, 4K portrait, odd sizes).

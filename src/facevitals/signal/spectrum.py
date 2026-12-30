@@ -2,7 +2,7 @@
 
 One estimator for now: Hann-windowed periodogram, zero-padded for fine frequency steps,
 peak restricted to the band. Welch and time-domain peak counting are planned comparisons
-(``docs/ROUND1_WORKPLAN.md``, section 2). Zero-padding interpolates the spectrum; it does
+(``docs/archive/round1/ROUND1_WORKPLAN.md``, section 2). Zero-padding interpolates the spectrum; it does
 not improve the true resolution, which is about 1 / window length.
 """
 

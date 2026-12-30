@@ -1,6 +1,6 @@
 {
   "config_version": "hr-v3-raw-1.0",
-  "note": "Chosen HR method (D90). Back-end values copied unchanged from config/round1_frozen.json on main (a745a78), without its prior and calibrator. Settings not listed use the defaults in src/facevitals/hr_v3/config.py. Frozen: a change needs a new decision entry and config_version.",
+  "note": "Chosen HR method (D90). Back-end values copied unchanged from config/round1_frozen.json on main (a745a78), without its prior and calibrator. Settings not listed use the defaults in src/facevitals/methods/hr_v3/config.py. Frozen: a change needs a new decision entry and config_version.",
   "backend": {
     "win_s": 8.0,
     "skin_floor": 0.7,

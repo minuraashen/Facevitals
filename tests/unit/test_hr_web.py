@@ -9,7 +9,7 @@ import pytest
 from test_hr_v3 import FakeEngine, traces
 
 from facevitals.apps import hr_web
-from facevitals.apps.hr_app import Session
+from facevitals.apps.session import Session
 
 
 class FakeCamera:

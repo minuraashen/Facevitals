@@ -6,7 +6,7 @@
 UBFC (19 local clips, full pipeline; also the existing C5 encodes) and AiPEX ``aipex_v1`` train + val
 (75 subjects, forehead / cheek crops, so signal-to-HR stages only). The AiPEX test split is never
 opened here. R0 / F1 come from the cached frontend pass (``roi_cache_2sr``), T3 from
-``public_t3_worker`` on the original code (T3-final needs it; the chosen T3-raw is ``facevitals.hr_v3``). Get it with
+``public_t3_worker`` on the original code (T3-final needs it; the chosen T3-raw is ``facevitals.methods.hr_v3``). Get it with
 ``git worktree add --detach outputs/external/teammate-main a745a78``. Nothing is fitted. Labels: scoring only.
 """
 
@@ -26,12 +26,12 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from facevitals.benchmarks.hr_diagnostic import DATA_ROOTS, _ppg_hr, _ubfc_window_ref
+from facevitals.benchmarks.round1.hr_diagnostic import DATA_ROOTS, _ppg_hr, _ubfc_window_ref
 from facevitals.contracts import RoiId, RoiObservation
 from facevitals.datasets.records import read_manifest
 from facevitals.datasets.ubfc import load_ubfc_reference
 from facevitals.evaluation import bootstrap_ci, bootstrap_diff_ci, paired_metrics
-from facevitals.runtime import SignalStage, apply_overrides, load_config
+from facevitals.methods.classical import subset, updates
 from facevitals.runtime.pipeline import FrameRecord
 from facevitals.runtime.roi_cache import load_records
 
@@ -46,24 +46,9 @@ BASE_IDS = ("forehead", "left_cheek", "right_cheek")
 LAYOUT = {"R0": BASE_IDS, "F1": ("full_skin",)}
 
 
-def subset(records: list[FrameRecord], ids: tuple[str, ...]) -> list[FrameRecord]:
-    """The same records restricted to the given ROIs (raw values unchanged)."""
-    out = []
-    for r in records:
-        o = r.obs
-        if o is not None:
-            k = [[x.value for x in o.roi_ids].index(i) for i in ids]
-            o = RoiObservation(o.target_id, o.timestamp_s, o.sequence_id, tuple(RoiId(i) for i in ids), o.mean_rgb[k],
-                               o.spatial_std_rgb[k], o.valid_pixel_count[k], o.visibility[k], o.valid[k], o.motion_px)
-        out.append(FrameRecord(r.timestamp_s, r.sequence_id, r.target_id, r.epoch, r.target_state, o))
-    return out
-
-
 def chrom_updates(records: list[FrameRecord], ids: tuple[str, ...]) -> list[tuple[float, float]]:
     """(output time, HR) of every valid CHROM update of the frozen R0 signal stage on these ROIs."""
-    stage = SignalStage.from_config(apply_overrides(load_config(), [f"roi.ids={list(ids)}"]))
-    return [(u.output_timestamp_s, u.results["chrom"].value) for u in stage.replay(records)
-            if u.results["chrom"].value is not None]
+    return updates(records, "chrom", ids)
 
 
 def ubfc_job(job: tuple) -> dict:

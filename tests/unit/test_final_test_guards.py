@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from facevitals.benchmarks import final_test as F
+from facevitals.benchmarks.round1 import final_test as F
 
 
 def test_refuses_second_run_and_changed_config(tmp_path, monkeypatch):

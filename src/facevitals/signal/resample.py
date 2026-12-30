@@ -1,7 +1,7 @@
 """Resampling of timestamped samples onto a uniform time grid.
 
 Linear interpolation is the starting choice; raw-timestamp spectral analysis (Lomb-Scargle)
-is a planned comparison (``docs/ROUND1_WORKPLAN.md``, section 1). Callers must not pass data
+is a planned comparison (``docs/archive/round1/ROUND1_WORKPLAN.md``, section 1). Callers must not pass data
 spanning an identity change or a long gap; that is the buffer's responsibility.
 """
 

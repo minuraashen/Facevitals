@@ -3,7 +3,7 @@
 Default: zero-phase Butterworth (``sosfiltfilt``) applied to a whole analysis window. Zero-phase
 uses samples on both sides inside the window only; the HR result is reported at the window
 end, so there is no look-ahead past the output time. A causal variant is a planned comparison
-(``docs/ROUND1_WORKPLAN.md``, section 2).
+(``docs/archive/round1/ROUND1_WORKPLAN.md``, section 2).
 """
 
 from __future__ import annotations

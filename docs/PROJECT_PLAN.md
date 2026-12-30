@@ -1,6 +1,6 @@
 # Project plan | Edge-first architecture V2.0
 
-Status: Phase 1 scaffolding started (package layout, typed data contracts in `src/facevitals/contracts.py`, unit tests, Round 1 starting config). No estimator implemented or benchmarked yet. This plan records the team's discussed direction and separates official requirements from engineering choices. Decisions are logged in `docs/DECISIONS.md`; the Round 1 task list is `docs/ROUND1_WORKPLAN.md`.
+Status: Phase 1 scaffolding started (package layout, typed data contracts in `src/facevitals/contracts.py`, unit tests, Round 1 starting config). No estimator implemented or benchmarked yet. This plan records the team's discussed direction and separates official requirements from engineering choices. Decisions are logged in `docs/DECISIONS.md`; the Round 1 task list is `docs/archive/round1/ROUND1_WORKPLAN.md`.
 
 ## 1. Competition scope
 

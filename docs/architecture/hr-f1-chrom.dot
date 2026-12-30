@@ -1,0 +1,47 @@
+digraph HrF1Chrom {
+ graph [rankdir=TB,bgcolor="white",pad=.3,nodesep=.35,ranksep=.42,compound=true,labeljust=l,label="FaceVitals | F1-CHROM (comparison method, D95): one full-face skin region, CHROM only",labelloc=t,fontsize=20,fontname="DejaVu Sans"];
+ node [shape=box,style="rounded,filled",fillcolor="#e8f0fb",color="#52749c",fontname="DejaVu Sans",fontsize=11,margin=".17,.10"];
+ edge [color="#687b90",arrowsize=.65,fontname="DejaVu Sans",fontsize=9];
+
+ IN [label="Recorded RGB face video\n(also in the older live demo; the final app uses HR v3)"];
+
+ subgraph cluster_face {
+  label="Step 1: Find the face"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  T [label="Frames + true timestamps"];
+  L [label="MediaPipe face detector, every frame\non a copy of at most 320 px"];
+  K [label="Kalman tracker, locks one face\nlargest, most central face in the first second"];
+  S [label="MediaPipe Face Landmarker, 478 points, every frame\non a face crop of at most 320 px"];
+  T->L->K->S;
+ }
+
+ subgraph cluster_colour {
+  label="Step 2: Measure colour"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  R [width=4.9,label="1 skin region: full face, mean RGB per frame\nno eyes, brows, mouth · edge trimmed 2 %\ntoo dark or saturated pixels removed",fillcolor="#dcfce7",color="#3f8f5b"];
+ }
+
+ P [label="Last 10 s of colour, updated every 1 s\nbridge short holes (≤ 0.5 s, ≤ 10 %) · resample to even spacing\nrestart if the face changes or a gap is longer than 0.5 s"];
+
+ subgraph cluster_pulse {
+  label="Step 3: Extract the pulse"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  C [width=4.9,label="CHROM\n1.6 s pieces, half overlapping, joined together",fillcolor="#dcfce7",color="#3f8f5b"];
+  B [label="Remove slow drift (below ~0.5 Hz)\nband-pass 0.7–3.0 Hz\n1 pulse signal"];
+  C->B;
+ }
+
+ subgraph cluster_hr {
+  label="Step 4: Heart rate"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  F [width=4.9,label="Spectrum of the 10 s signal, 42–180 bpm"];
+  G [label="Highest peak = heart rate\none value every second after ~10 s",fillcolor="#dcfce7",color="#3f8f5b"];
+  F->G;
+ }
+
+ Q [label="Any valid value?\none 10 s window with the face and ≥ 6 fps"];
+ D [label="FINAL HEART RATE\nmedian of all the 1 s values",fillcolor="#bbf7d0",color="#3f8f5b",penwidth=2];
+ Z [label="No result",fillcolor="#fde2e2",color="#b45454"];
+ A [label="NOT IN F1, only in HR v3\nPOS · separate forehead and cheek regions\nbackground + motion clean-up · Viterbi tracking",style="rounded,dashed,filled",fillcolor="#f3f4f6",color="#9ca3af",fontcolor="#6b7280"];
+
+ IN->T; S->R; R->P; P->C; B->F; G->Q;
+ Q->D [label=" yes"];
+ Q->Z [label=" no",color="#b45454",fontcolor="#b45454"];
+ G->A [style=dashed,color="#9ca3af",label=" not used",fontcolor="#6b7280"];
+}

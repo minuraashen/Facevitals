@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from facevitals.benchmarks.hr_aggregation import time_weighted
+from facevitals.benchmarks.round1.hr_aggregation import time_weighted
 
 
 def test_overlaps_are_not_double_counted():

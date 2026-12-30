@@ -2,7 +2,7 @@
 
 Edge-first, RGB-only physiological measurement research. Round 1 estimates heart rate (HR); Round 2 adds SpO₂; Round 3 adds systolic and diastolic blood pressure (SBP/DBP). Raspberry Pi CPU inference is our chosen engineering target, not a mandatory platform in the supplied competition document.
 
-Status (2026-12-29): no longer a competition entry; the official PDF remains the roadmap. The HR method is chosen (provisional, [D90](docs/DECISIONS.md)): HR v3 in `src/facevitals/hr_v3/`, ported from the pipeline on `main` without its population shrinkage. Try it on the webcam with `python -m facevitals.apps.hr_app`. The older `runtime/` pipeline (R0-CHROM) and `apps/live_hr.py` (F1-CHROM) are kept for comparison. SpO₂ and BP are not started. Datasets, licensed PDFs and new model weights are never committed (see `.gitignore`). The only weights in Git are the organizer's starter files in `baselines/organizer_spo2/`.
+Status (2026-12-30): no longer a competition entry; the official PDF remains the roadmap. The main app uses F1+ with step 1 (provisional, [D103](docs/DECISIONS.md)), in `src/facevitals/methods/f1_plus/`. The earlier choice ([D90](docs/DECISIONS.md)) is kept as a separate method: HR v3 in `src/facevitals/methods/hr_v3/`, ported from the pipeline on `main` without its population shrinkage. Run the main app with `python -m facevitals.apps.hr_web` (HR v3: `hr_app`). The older `runtime/` pipeline (R0-CHROM) and `apps/live_hr.py` (F1-CHROM) are kept for comparison. SpO₂ and BP are not started. Datasets, licensed PDFs and new model weights are never committed (see `.gitignore`). The only weights in Git are the organizer's starter files in `baselines/organizer_spo2/`.
 
 ## Setup
 
@@ -32,7 +32,7 @@ The code targets Python ≥3.11 so it runs on Raspberry Pi OS Bookworm.
 4. Put the official document and research papers in `docs/references/` locally; see [reference index](docs/references/README.md).
 5. Confirm the actual target Pi, dataset access, constraint choices and submission requirements before implementing.
 6. Implement the first milestone: offline and live shared frontend + GREEN/POS/CHROM + HR evaluation, then profile on the Pi.
-7. Follow [Round 1 workplan](docs/ROUND1_WORKPLAN.md); record decisions in [DECISIONS.md](docs/DECISIONS.md).
+7. Follow [Round 1 workplan](docs/archive/round1/ROUND1_WORKPLAN.md); record decisions in [DECISIONS.md](docs/DECISIONS.md).
 
 ## Repository layout
 
@@ -45,26 +45,20 @@ The code targets Python ≥3.11 so it runs on Raspberry Pi OS Bookworm.
 | `src/facevitals/signal/` | Resampling, filtering and spectra |
 | `src/facevitals/rppg/classical/` | GREEN, POS, CHROM, ICA |
 | `src/facevitals/rppg/neural/` | Model-specific preprocessing and inference |
-| `src/facevitals/hr_v3/` | The chosen HR method (D90), settings in `configs/deployment/hr_v3.json` |
-| `src/facevitals/apps/` | Webcam apps: `hr_web` (HR v3 in the browser, the main app), `hr_app` (HR v3 in a plain window), `live_hr` (older F1-CHROM) |
+| `src/facevitals/methods/` | **The heart-rate methods, each in its own file or folder** ([list](src/facevitals/methods/README.md)) |
+| `src/facevitals/benchmarks/` | Current tests; `round1/` holds the finished Round 1 experiments |
+| `src/facevitals/apps/` | Webcam apps: `hr_web` (F1+ with step 1 in the browser, the main app), `hr_app` (HR v3 in a plain window), `live_hr` (older F1-CHROM) |
 | `src/facevitals/vitals/` | HR, future SpO₂ and BP estimators |
 | `src/facevitals/contracts.py` | Typed records shared by all modules (frames, tracks, ROI observations, windows, results) |
-| `src/facevitals/io/` | Shared readers and official submission export (.mat v7.3, CSV, MP4) |
 | `src/facevitals/degradation/` | Official C1/C4/C5/C7 constraint simulation recipes |
 | `baselines/organizer_spo2/` | Organizer starter code (SpO₂ baseline B0), kept unchanged for comparison |
-| `src/facevitals/quality/` | Image and physiological signal quality |
 | `src/facevitals/runtime/` | Scheduler, inference modes, output and logging |
 | `src/facevitals/datasets/` | Dataset adapters (SRMC, AiPEX), manifest builder, frozen splits |
 | `datasets/` | Generated manifests (local only), committed split files, local raw/processed data |
-| `configs/` | Training and deployment settings |
-| `training/` | Offline GPU training and export |
-| `evaluation/` | Metrics, subgroup and cross-dataset evaluation |
-| `benchmarks/` | Target-device profiling |
+| `configs/` | Dataset rules and deployment settings |
 | `deployment/` | Raspberry Pi setup and local model artifacts |
 | `tests/` | Unit and integration tests |
-| `experiments/` | Reproducible experiment specifications |
 | `outputs/` | Local results (ignored) |
-| `submissions/` | Official-format export staging |
-| `docs/` | Design, roadmap, references |
+| `docs/` | Design, decisions, results, references; `archive/round1/` holds finished Round 1 documents |
 
-Empty directories contain `.gitkeep` so Git retains them. Dependencies are declared in `pyproject.toml` (extras: `vision`, `export`, `dev`). Do not publish participant data, restricted papers, checkpoints or credentials.
+Dependencies are declared in `pyproject.toml` (extras: `vision`, `export`, `dev`). Do not publish participant data, restricted papers, checkpoints or credentials.

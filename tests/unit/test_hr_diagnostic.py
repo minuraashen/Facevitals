@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from facevitals.benchmarks.hr_diagnostic import spectrum_stats
+from facevitals.benchmarks.round1.hr_diagnostic import spectrum_stats
 from facevitals.signal.spectrum import band_spectrum
 
 FS = 30.0

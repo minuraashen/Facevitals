@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from facevitals.benchmarks import hr_efficientphys as ep
+from facevitals.benchmarks.round1 import hr_efficientphys as ep
 
 HAVE_TOOLBOX = (ep.TOOLBOX / ep.CKPT).is_file()
 

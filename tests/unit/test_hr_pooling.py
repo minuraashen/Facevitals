@@ -3,8 +3,8 @@
 import numpy as np
 import pandas as pd
 
-from facevitals.benchmarks.hr_pooling import candidate_structure, evaluate
-from facevitals.benchmarks.roi_placement_audit import frame_audit
+from facevitals.benchmarks.round1.hr_pooling import candidate_structure, evaluate
+from facevitals.benchmarks.round1.roi_placement_audit import frame_audit
 
 
 def _per(n=40, seed=0):
@@ -47,7 +47,7 @@ def test_frame_audit_pool_is_exact_and_flags_features():
     pts[list(MP_RIGHT_EYE)] = [[250, 280], [270, 280]]
     pts[list(MP_LEFT_EYE)] = [[330, 280], [350, 280]]
     pts[list(MP_MOUTH)] = [[300, 360], [300, 362]]
-    from facevitals.benchmarks.roi_placement_audit import MP_OVAL
+    from facevitals.benchmarks.round1.roi_placement_audit import MP_OVAL
     ang = np.linspace(0, 2 * np.pi, len(MP_OVAL), endpoint=False)
     pts[list(MP_OVAL)] = np.c_[300 + 110 * np.cos(ang), 300 + 150 * np.sin(ang)]
     pts[1] = [300, 320]
@@ -60,7 +60,7 @@ def test_frame_audit_pool_is_exact_and_flags_features():
 
 
 def test_v4m_drops_exactly_the_top_forehead_row():
-    from facevitals.benchmarks.hr_pooling import CANDS
+    from facevitals.benchmarks.round1.hr_pooling import CANDS
 
     v4, v4m = CANDS["V4"][0][1], CANDS["V4m"][0][1]
     assert set(v4) - set(v4m) == {"patch_00", "patch_01", "patch_02"} and len(v4m) == 18

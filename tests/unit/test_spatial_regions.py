@@ -52,7 +52,7 @@ def test_omit_recovers_pulse_under_intensity_change():
 
 
 def test_pooled_projection_is_exact_pixel_weighted_pool():
-    from facevitals.benchmarks.hr_spatial import project
+    from facevitals.benchmarks.round1.hr_spatial import project
     from facevitals.contracts import RoiObservation
 
     ids = (RoiId("forehead"), RoiId("left_cheek"))

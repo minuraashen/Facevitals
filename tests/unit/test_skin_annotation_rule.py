@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from facevitals.benchmarks.skin_sampling_audit import score_annotations
+from facevitals.benchmarks.round1.skin_sampling_audit import score_annotations
 
 
 def _form(answers: dict[str, list[str]], patches="patch_18"):

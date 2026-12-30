@@ -20,24 +20,19 @@ from __future__ import annotations
 import argparse
 import csv
 import time
-from dataclasses import dataclass, field
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from facevitals.hr_v3 import LiveHR
-from facevitals.hr_v3.roi import OVAL, REGIONS
-from facevitals.hr_v3.video import iter_frames
+from facevitals.acquisition.app_video import iter_frames
+from facevitals.apps.session import MAX_S, MIN_S, RECORD_S, Session, open_camera, report
+from facevitals.methods.hr_v3 import LiveHR
+from facevitals.methods.hr_v3.roi import OVAL, REGIONS
 
 W, H = 1280, 720
 VID = (10, 50, 800, 600)  # x, y, w, h of the video area
 PX, PW = 825, 445  # right-hand panel
-FACE_TIMEOUT_S = 1.0  # no face for longer: warn, and blank the live value
-RECORD_S = 30.0  # D92: shorter recordings were less accurate, 40 s not significantly better
-MIN_S, MAX_S = 10.0, 120.0  # one 8 s window plus margin; bounded memory
-MIN_FACE_FRAC = 0.8  # engineering limits, not tuned on data
-MIN_FPS = 9.0
 BG, PANEL, FG, DIM = (24, 24, 28), (38, 38, 44), (235, 235, 235), (150, 150, 150)
 GREEN, ORANGE, BLUE, RED = (80, 200, 80), (60, 170, 255), (255, 180, 60), (60, 60, 255)
 
@@ -80,75 +75,6 @@ def _camera_view(canvas, frame, landmarks, mirror):
     dw, dh = int(img.shape[1] * s), int(img.shape[0] * s)
     ox, oy = x0 + (w - dw) // 2, y0 + (h - dh) // 2
     canvas[oy:oy + dh, ox:ox + dw] = cv2.resize(img, (dw, dh), interpolation=cv2.INTER_AREA)
-
-
-@dataclass
-class Session:
-    """One measurement: ready -> recording -> processing -> done. No camera or window code here."""
-
-    seconds: float | None = RECORD_S  # None: until the source ends (video file)
-    state: str = "ready"
-    hr: float | None = None  # the final HR; set only when a completed recording gave a valid result
-    problem: str = ""
-    live: list = field(default_factory=list)  # (t, bpm), not final
-    result: object = None
-    view: tuple = (None, None)  # latest analysed frame and its landmarks
-    elapsed: float = 0.0
-    engine: type = LiveHR
-    eng: object = None  # open engine, only while recording
-
-    def start(self) -> None:
-        self.close()
-        self.__init__(seconds=self.seconds, engine=self.engine)
-        self.state, self.eng, self.t0, self.last_face = "recording", self.engine(), None, 0.0
-
-    def close(self) -> None:
-        if self.eng is not None:
-            self.eng.close()
-            self.eng = None
-
-    def push(self, t: float, frame: np.ndarray) -> None:
-        self.t0 = t if self.t0 is None else self.t0
-        self.elapsed = t - self.t0
-        self.eng.push(self.elapsed, frame)
-        if self.eng.maybe_update() and self.eng.res is not None and not self.face_lost:
-            self.live.append((self.elapsed, float(self.eng.res.hr[-1])))
-        if self.eng.emitted:
-            ft, fr, lm, _ = self.eng.emitted[-1]
-            self.view = (fr, lm)
-            self.last_face = ft if lm is not None else self.last_face
-            self.eng.emitted.clear()
-        if self.seconds is not None and self.elapsed >= self.seconds:
-            self.state = "processing"
-
-    @property
-    def face_lost(self) -> bool:
-        return self.elapsed - self.last_face > FACE_TIMEOUT_S
-
-    @property
-    def live_hr(self) -> float | None:
-        """Latest live value, only while it is fresh and a face is in view."""
-        if self.face_lost or not self.live or self.elapsed - self.live[-1][0] > 2.5:
-            return None
-        return self.live[-1][1]
-
-    def process(self) -> None:
-        """Final HR from the whole recording."""
-        self.state = "done"
-        res, a = self.eng.finish()
-        self.eng = None  # finish() closed it
-        n = len(a["t"])
-        span = float(a["t"][-1] - a["t"][0]) if n > 1 else 0.0
-        if span < MIN_S - 1:
-            self.problem = "Recording too short"
-        elif (n - 1) / span < MIN_FPS:
-            self.problem = f"Camera too slow ({(n - 1) / span:.0f} fps)"
-        elif np.isfinite(a["rgb"][:, 0]).all(axis=1).mean() < MIN_FACE_FRAC:
-            self.problem = "Face out of view for too long"
-        elif res is None or not np.isfinite(res.clip_hr_raw):
-            self.problem = "No usable pulse signal"
-        else:
-            self.result, self.hr = res, float(res.clip_hr_raw)
 
 
 def render(s: Session, frame, landmarks, mirror=False, show_live=True) -> np.ndarray:
@@ -202,17 +128,6 @@ def render(s: Session, frame, landmarks, mirror=False, show_live=True) -> np.nda
     return c
 
 
-def open_camera(index: int):
-    """An open capture asking for 720p at 30 fps, or None."""
-    cap = cv2.VideoCapture(index)
-    if not cap.isOpened():
-        cap.release()
-        return None
-    for prop, v in ((cv2.CAP_PROP_FRAME_WIDTH, 1280), (cv2.CAP_PROP_FRAME_HEIGHT, 720), (cv2.CAP_PROP_FPS, 30)):
-        cap.set(prop, v)
-    return cap
-
-
 def camera_frames(index: int):
     cap = open_camera(index)
     if cap is None:
@@ -227,11 +142,6 @@ def camera_frames(index: int):
             yield time.perf_counter() - t0, f
     finally:
         cap.release()
-
-
-def report(s: Session) -> None:
-    print(f"no result: {s.problem}" if s.hr is None
-          else f"FINAL heart rate: {s.hr:.1f} bpm (from a {s.elapsed:.0f} s recording)", flush=True)
 
 
 def run(frames, s: Session, *, autostart=False, show=True, mirror=False, show_live=True,
@@ -304,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     if not MIN_S <= a.seconds <= MAX_S:
         p.error(f"--seconds must be between {MIN_S:.0f} and {MAX_S:.0f}")
-    s = Session(seconds=None if a.video else a.seconds)
+    s = Session(seconds=None if a.video else a.seconds, engine=LiveHR)
     frames = iter_frames(str(a.video)) if a.video else camera_frames(a.camera)
     run(frames, s, autostart=bool(a.video) or a.no_display, show=not a.no_display, mirror=not a.video,
         show_live=not a.hide_live, save=None if a.video else a.save_video)

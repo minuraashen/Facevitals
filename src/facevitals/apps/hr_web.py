@@ -1,10 +1,12 @@
-"""FaceVitals app in the browser: record 30 s with the camera, then show one final heart rate (HR v3, D90, D92, D93).
+"""FaceVitals app in the browser: record 30 s with the camera, then show one final heart rate.
+
+Method: F1+ with step 1 (D98, D103), the best on our test videos so far, not yet confirmed on new people.
 
     python -m facevitals.apps.hr_web                  # opens http://127.0.0.1:8765 in the browser
     python -m facevitals.apps.hr_web --camera 1       # start with another camera (it can also be changed on the page)
     python -m facevitals.apps.hr_web --video clip.mp4 # use a whole recorded video instead of the camera
 
-The measurement is ``hr_app.Session``, unchanged; this file only adds the page. Python reads the camera, and the page
+The recording rules are ``session.Session``; this file adds the page and the method. Python reads the camera, and the page
 gets a preview and the numbers. Everything stays on this computer: the server listens on 127.0.0.1 only, refuses
 requests from other websites, needs no internet, and never writes video to disk.
 
@@ -27,8 +29,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from facevitals.apps.hr_app import MAX_S, MIN_S, RECORD_S, Session, open_camera, report
-from facevitals.hr_v3.video import iter_frames, probe
+from facevitals.acquisition.app_video import iter_frames, probe
+from facevitals.apps.session import MAX_S, MIN_S, RECORD_S, Session, open_camera, report
+from facevitals.methods.f1_plus.live import F1PlusEngine
 
 WEB = Path(__file__).with_name("web")
 FILES = {  # the only files served
@@ -67,7 +70,7 @@ class App:
     def __init__(self, camera=0, seconds=RECORD_S, video: Path | None = None, show_live=True,
                  session: Session | None = None, opener=open_camera):
         self.camera, self.video, self.show_live, self.opener = camera, video, show_live, opener
-        self.s = session or Session(seconds=None if video else seconds)
+        self.s = session or Session(seconds=None if video else seconds, engine=F1PlusEngine)
         self.total = seconds
         if video:
             info = probe(str(video))

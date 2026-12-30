@@ -1,0 +1,37 @@
+flowchart TD
+    IN["Recorded RGB face video<br/>(candidate method; the final app uses HR v3)"] --> T
+    subgraph S1["Step 1: Find the face"]
+        T[Frames and true timestamps] --> L[MediaPipe face detector, every frame<br/>on a copy of at most 320 px]
+        L --> K[Kalman tracker, locks one face<br/>largest, most central face in the first second]
+        K --> S[MediaPipe Face Landmarker, 478 points, every frame<br/>on a face crop of at most 320 px]
+    end
+    subgraph S2["Step 2: Measure colour"]
+        R["1 skin region: full face, mean RGB per frame<br/>no eyes, brows, mouth; edge trimmed 2 %<br/>too dark or saturated pixels removed"]
+    end
+    S --> R
+    R --> P["Last 10 s of colour, updated every 1 s<br/>bridge short holes (up to 0.5 s, up to 10 %), resample to even spacing<br/>restart if the face changes or a gap is longer than 0.5 s"]
+    subgraph S3["Step 3: Pulse, 2 ways"]
+        C[CHROM<br/>1.6 s pieces, half overlapping, joined together] --> B["Same clean-up for both<br/>remove slow drift (below ~0.5 Hz), band-pass 0.7-3.0 Hz<br/>2 pulse signals"]
+        O[NEW: POS<br/>1.6 s sliding pieces, joined together] --> B
+    end
+    P --> C
+    P --> O
+    subgraph S4["Step 4: Heart rate"]
+        F[Spectrum of each 10 s signal, 42-180 bpm] --> G["NEW: blend the two spectra<br/>weighted geometric mean, CHROM 0.7 / POS 0.3<br/>a peak supported by both methods wins"]
+        G --> V[NEW: Viterbi tracking<br/>smooth heart-rate path over time<br/>starts again after a lost face]
+    end
+    B --> F
+    V --> Q["Any valid value?<br/>one 10 s window with the face and >= 6 fps"]
+    Q -->|yes| D["FINAL HEART RATE<br/>median of the track over the whole recording"]
+    Q -->|no| Z[No result]
+    V -.->|not used| A["LEFT OUT, still only in HR v3<br/>background and motion noise regression (mixed results)<br/>separate forehead and cheek regions; One-Euro smoothing"]
+    classDef core fill:#dcfce7,stroke:#3f8f5b,color:#222;
+    classDef out fill:#bbf7d0,stroke:#3f8f5b,color:#222;
+    classDef failure fill:#fde2e2,stroke:#b45454,color:#222;
+    classDef removed fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:5 5,color:#6b7280;
+    classDef added fill:#ede4fb,stroke:#7a52b3,stroke-width:2px,color:#222;
+    class R,C core;
+    class O,G,V added;
+    class D out;
+    class Z failure;
+    class A removed;
