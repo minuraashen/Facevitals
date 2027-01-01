@@ -1,17 +1,17 @@
-"""F1+ with step 1 (D98) frame by frame, with the interface the recording app expects (``apps.hr_app.Session``).
+"""F1+ v1.0 (D96, D107) frame by frame, with the interface the recording app expects (``apps.session.Session``).
 
-The same face pass and the same signal steps as in the tests on MCD-rPPG and UBFC. Only average skin colours are kept.
+At the end of the recording the checker (D112) decides whether the heart rate is safe to show. The same face pass and the same signal steps as in the tests on MCD-rPPG and UBFC. Only average skin colours are kept.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
 from facevitals.contracts import Frame
-from facevitals.methods.f1_plus.core import f1_config
-from facevitals.methods.f1_plus.step1 import F1PlusStep1
+from facevitals.methods.f1_plus.checker import Check, Checker
+from facevitals.methods.f1_plus.core import F1Plus, f1_config
 from facevitals.runtime.pipeline import FrontendStage
 
 __all__ = ["F1PlusEngine", "LiveResult"]
@@ -24,12 +24,18 @@ class LiveResult:
     hr: np.ndarray       # tracked HR at those times
     bvp_t: np.ndarray    # latest 10 s of the pulse signal, for display
     bvp: np.ndarray
+    check: Check | None = None  # only for the final result
+
+    @property
+    def sure(self) -> bool:
+        """False: do not show this heart rate."""
+        return self.check is None or self.check.ok
 
 
 class F1PlusEngine:
     def __init__(self) -> None:
         cfg = f1_config()
-        self.front, self.signal = FrontendStage.from_config(cfg), F1PlusStep1(cfg)
+        self.front, self.signal, self.checker = FrontendStage.from_config(cfg), F1Plus(cfg), Checker()
         self.emitted: list[tuple] = []  # (t, BGR frame, landmarks or None, None) since the last display
         self.res: LiveResult | None = None
         self._t: list[float] = []
@@ -63,4 +69,7 @@ class F1PlusEngine:
 
     def finish(self) -> tuple[LiveResult | None, dict]:
         self.close()
-        return self._result(), {"t": np.array(self._t), "rgb": np.array(self._rgb).reshape(-1, 1, 3)}
+        r = self._result()
+        if r is not None:
+            r = replace(r, check=self.checker(r.t, np.array(self.signal.pairs), r.clip_hr_raw))
+        return r, {"t": np.array(self._t), "rgb": np.array(self._rgb).reshape(-1, 1, 3)}

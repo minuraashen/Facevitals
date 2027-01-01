@@ -1,15 +1,15 @@
 digraph HrF1Plus {
- graph [rankdir=TB,bgcolor="white",pad=.3,nodesep=.35,ranksep=.42,compound=true,labeljust=l,label="FaceVitals | F1+ v1.0 (candidate, D96) = F1-CHROM + POS + tracking",labelloc=t,fontsize=20,fontname="DejaVu Sans"];
+ graph [rankdir=TB,bgcolor="white",pad=.3,nodesep=.35,ranksep=.42,compound=true,labeljust=l,label="FaceVitals | F1+ v1.0 with its checker (in the app, D107 + D112) = F1-CHROM + POS + tracking",labelloc=t,fontsize=20,fontname="DejaVu Sans"];
  node [shape=box,style="rounded,filled",fillcolor="#e8f0fb",color="#52749c",fontname="DejaVu Sans",fontsize=11,margin=".17,.10"];
  edge [color="#687b90",arrowsize=.65,fontname="DejaVu Sans",fontsize=9];
 
- IN [label="Recorded RGB face video\n(candidate method; the final app uses HR v3)"];
+ IN [label="Recorded RGB face video\n(the method of the main app)"];
 
  subgraph cluster_face {
   label="Step 1: Find the face"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
   T [label="Frames + true timestamps"];
   L [label="MediaPipe face detector, every frame\non a copy of at most 320 px"];
-  K [label="Kalman tracker, locks one face\nlargest, most central face in the first second"];
+  K [label="Kalman tracker, locks one face after 1 s\nlargest, most central one with face landmarks found"];
   S [label="MediaPipe Face Landmarker, 478 points, every frame\non a face crop of at most 320 px"];
   T->L->K->S;
  }
@@ -38,12 +38,24 @@ digraph HrF1Plus {
  }
 
  Q [label="Any valid value?\none 10 s window with the face and ≥ 6 fps"];
- D [label="FINAL HEART RATE\nmedian of the track over the whole recording",fillcolor="#bbf7d0",color="#3f8f5b",penwidth=2];
+
+ subgraph cluster_check {
+  label="Step 5: Is it clear enough to show?"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  N [label="NEW: checker, a small trained network (1,665 numbers)\nfinds its own heart rate in the same two spectra, same tracking\nthis number is never shown",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
+  W [label="Both within 5 bpm, and is the network sure?\nlimit 0.258, from the training people"];
+  N->W;
+ }
+
+ D [label="FINAL HEART RATE, from F1+\nmedian of the track over the whole recording",fillcolor="#bbf7d0",color="#3f8f5b",penwidth=2];
+ U [label="Not sure, please record again\nno number is shown",fillcolor="#fde2e2",color="#b45454"];
  Z [label="No result",fillcolor="#fde2e2",color="#b45454"];
  A [label="LEFT OUT, still only in HR v3\nbackground + motion noise regression (mixed results)\nseparate forehead and cheek regions · One-Euro smoothing",style="rounded,dashed,filled",fillcolor="#f3f4f6",color="#9ca3af",fontcolor="#6b7280"];
 
  IN->T; S->R; R->P; P->C; P->O; B->F; V->Q;
- Q->D [label=" yes"];
+ F->N [label="  the same two spectra",tailport=e,headport=ne];
+ Q->W [label=" yes"];
+ W->D [label=" yes"];
+ W->U [label=" no",color="#b45454",fontcolor="#b45454"];
  Q->Z [label=" no",color="#b45454",fontcolor="#b45454"];
  V->A [style=dashed,color="#9ca3af",label=" not used",fontcolor="#6b7280"];
 }

@@ -1,8 +1,8 @@
 flowchart TD
-    IN["Recorded RGB face video<br/>(candidate method; the final app uses HR v3)"] --> T
+    IN["Recorded RGB face video<br/>(the method of the main app)"] --> T
     subgraph S1["Step 1: Find the face"]
         T[Frames and true timestamps] --> L[MediaPipe face detector, every frame<br/>on a copy of at most 320 px]
-        L --> K[Kalman tracker, locks one face<br/>largest, most central face in the first second]
+        L --> K[Kalman tracker, locks one face after 1 s<br/>largest, most central one with face landmarks found]
         K --> S[MediaPipe Face Landmarker, 478 points, every frame<br/>on a face crop of at most 320 px]
     end
     subgraph S2["Step 2: Measure colour"]
@@ -22,7 +22,13 @@ flowchart TD
     end
     B --> F
     V --> Q["Any valid value?<br/>one 10 s window with the face and >= 6 fps"]
-    Q -->|yes| D["FINAL HEART RATE<br/>median of the track over the whole recording"]
+    subgraph S5["Step 5: Is it clear enough to show?"]
+        N["NEW: checker, a small trained network (1,665 numbers)<br/>finds its own heart rate in the same two spectra, same tracking<br/>this number is never shown"] --> W["Both within 5 bpm, and is the network sure?<br/>limit 0.258, from the training people"]
+    end
+    F -->|the same two spectra| N
+    Q -->|yes| W
+    W -->|yes| D["FINAL HEART RATE, from F1+<br/>median of the track over the whole recording"]
+    W -->|no| U["Not sure, please record again<br/>no number is shown"]
     Q -->|no| Z[No result]
     V -.->|not used| A["LEFT OUT, still only in HR v3<br/>background and motion noise regression (mixed results)<br/>separate forehead and cheek regions; One-Euro smoothing"]
     classDef core fill:#dcfce7,stroke:#3f8f5b,color:#222;
@@ -31,7 +37,7 @@ flowchart TD
     classDef removed fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:5 5,color:#6b7280;
     classDef added fill:#ede4fb,stroke:#7a52b3,stroke-width:2px,color:#222;
     class R,C core;
-    class O,G,V added;
+    class O,G,V,N added;
     class D out;
-    class Z failure;
+    class Z,U failure;
     class A removed;

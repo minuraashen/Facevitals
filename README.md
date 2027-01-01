@@ -2,7 +2,7 @@
 
 Edge-first, RGB-only physiological measurement research. Round 1 estimates heart rate (HR); Round 2 adds SpO₂; Round 3 adds systolic and diastolic blood pressure (SBP/DBP). Raspberry Pi CPU inference is our chosen engineering target, not a mandatory platform in the supplied competition document.
 
-Status (2026-12-30): no longer a competition entry; the official PDF remains the roadmap. The main app uses F1+ with step 1 (provisional, [D103](docs/DECISIONS.md)), in `src/facevitals/methods/f1_plus/`. The earlier choice ([D90](docs/DECISIONS.md)) is kept as a separate method: HR v3 in `src/facevitals/methods/hr_v3/`, ported from the pipeline on `main` without its population shrinkage. Run the main app with `python -m facevitals.apps.hr_web` (HR v3: `hr_app`). The older `runtime/` pipeline (R0-CHROM) and `apps/live_hr.py` (F1-CHROM) are kept for comparison. SpO₂ and BP are not started. Datasets, licensed PDFs and new model weights are never committed (see `.gitignore`). The only weights in Git are the organizer's starter files in `baselines/organizer_spo2/`.
+Status (2027-01-01): no longer a competition entry; the official PDF remains the roadmap. The main app uses F1+ v1.0 ([D107](docs/DECISIONS.md)), in `src/facevitals/methods/f1_plus/`; a small checker ([D112](docs/DECISIONS.md)) decides whether the result is clear enough to show. The earlier choice ([D90](docs/DECISIONS.md)) is kept as a separate method: HR v3 in `src/facevitals/methods/hr_v3/`, ported from the pipeline on `main` without its population shrinkage. Run the main app with `python -m facevitals.apps.hr_web` (HR v3: `hr_app`). The older `runtime/` pipeline (R0-CHROM) and `apps/live_hr.py` (F1-CHROM) are kept for comparison. SpO₂ and BP are not started. Datasets, licensed PDFs and new model weights are never committed (see `.gitignore`). The only weights in Git are the organizer's starter files in `baselines/organizer_spo2/` and the 1,665 numbers of our checker (`checker.json`, D112).
 
 ## Setup
 
@@ -47,7 +47,7 @@ The code targets Python ≥3.11 so it runs on Raspberry Pi OS Bookworm.
 | `src/facevitals/rppg/neural/` | Model-specific preprocessing and inference |
 | `src/facevitals/methods/` | **The heart-rate methods, each in its own file or folder** ([list](src/facevitals/methods/README.md)) |
 | `src/facevitals/benchmarks/` | Current tests; `round1/` holds the finished Round 1 experiments |
-| `src/facevitals/apps/` | Webcam apps: `hr_web` (F1+ with step 1 in the browser, the main app), `hr_app` (HR v3 in a plain window), `live_hr` (older F1-CHROM) |
+| `src/facevitals/apps/` | Webcam apps: `hr_web` (F1+ in the browser, the main app), `hr_app` (HR v3 in a plain window), `live_hr` (older F1-CHROM) |
 | `src/facevitals/vitals/` | HR, future SpO₂ and BP estimators |
 | `src/facevitals/contracts.py` | Typed records shared by all modules (frames, tracks, ROI observations, windows, results) |
 | `src/facevitals/degradation/` | Official C1/C4/C5/C7 constraint simulation recipes |

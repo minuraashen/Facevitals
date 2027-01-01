@@ -1,17 +1,21 @@
 """FaceVitals app in the browser: record 30 s with the camera, then show one final heart rate.
 
-Method: F1+ with step 1 (D98, D103), the best on our test videos so far, not yet confirmed on new people.
+Method: F1+ v1.0 (D96, D107), the best of our methods on 50 new people (D106). Its checker (D112) decides whether the
+result is clear enough to show; otherwise the page says "Not sure, please record again".
 
     python -m facevitals.apps.hr_web                  # opens http://127.0.0.1:8765 in the browser
     python -m facevitals.apps.hr_web --camera 1       # start with another camera (it can also be changed on the page)
     python -m facevitals.apps.hr_web --video clip.mp4 # use a whole recorded video instead of the camera
+
+``--video`` trusts the times written in the file. About 1 in 4 MCD-rPPG files has a wrong frame rate, which gives a wrong
+heart rate (D112); the benchmarks use the separate time files of that dataset.
 
 The recording rules are ``session.Session``; this file adds the page and the method. Python reads the camera, and the page
 gets a preview and the numbers. Everything stays on this computer: the server listens on 127.0.0.1 only, refuses
 requests from other websites, needs no internet, and never writes video to disk.
 
 The camera is released on the result screen, and when no page has been open for a few seconds.
-Stop the app with Ctrl+C. Research prototype, not a medical device; there is no validated signal-quality check yet.
+Stop the app with Ctrl+C. Research prototype, not a medical device; the checker still needs its fair test on new people.
 """
 
 from __future__ import annotations

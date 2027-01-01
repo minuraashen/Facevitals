@@ -2,7 +2,52 @@
 
 Made 2026-12-30 with `python -m facevitals.benchmarks.hr_table`. To be replaced by final results after the larger MCD-rPPG download.
 
-All methods here are fixed formulas with **no model training**. MAE and RMSE are in bpm (lower is better). r is Pearson correlation. "Within" is the share of results at most 5 or 10 bpm from the reference.
+All methods here are fixed formulas with **no model training**, except the small MLP (one table, marked). MAE and RMSE are in bpm (lower is better). r is Pearson correlation. "Within" is the share of results at most 5 or 10 bpm from the reference.
+
+## New people: 50 validation people of MCD-rPPG (2027-01-01, D106)
+
+None of these people were used to design the methods. This is the fairest comparison so far.
+
+| Method, 30 s pieces (539) | MAE (bpm) | RMSE | r | Within 5 bpm | Within 10 bpm | Wrong by more than 10 bpm |
+|---|---|---|---|---|---|---|
+| **F1+ v1.0 (current best, in the app)** | **2.72** | **6.85** | **0.89** | **87.4 %** | **92.4 %** | **7.6 %** |
+| F1+ with step 1 | 3.15 | 7.91 | 0.87 | 86.3 % | 91.1 % | 8.9 % |
+| CHROM, full face (F1) | 3.88 | 8.92 | 0.81 | 83.1 % | 90.2 % | 9.8 % |
+
+Full videos (99 of 100 gave a result), MAE: F1+ v1.0 1.21, with step 1 1.25, F1 2.15. No result: 6 of 545 pieces.
+
+**F1+ v1.0 on all 200 new people so far** (150 training + 50 validation, front camera), with the corrected face tracker (D109). Its settings come from before these people were used. The 50 validation people alone were easier than average.
+
+| F1+ v1.0 | With a result | MAE (bpm) | RMSE | r | Within 5 bpm | Wrong by more than 10 bpm |
+|---|---|---|---|---|---|---|
+| 30 s pieces, all | 2203 of 2206 | 3.71 | 9.97 | 0.75 | 85.9 % | 9.7 % |
+| 30 s pieces, below 90 bpm | 1490 of 1491 | 2.42 | 7.42 | 0.73 | 90.7 % | 5.4 % |
+| 30 s pieces, 90 bpm or more | 713 of 715 | 6.39 | 13.86 | 0.35 | 76.0 % | 18.8 % |
+| Full videos (about 3 min) | 400 of 400 | 1.93 | 5.23 | 0.92 | 91.5 % | 4.5 % |
+
+Before the tracker fix, 2148 of the 2206 pieces and 390 of the 400 videos had a result (MAE 3.69 and 1.92). The table of the 50 validation people above is from before the fix.
+
+**F1+ with a small trained MLP** in place of the fixed CHROM / POS mix: **tested twice, not kept** (D110, D111). Average error (MAE, bpm) on people the MLP never saw, with the corrected face tracker.
+
+| Videos | Number | F1+ v1.0 | MLP, first try | MLP, second try |
+|---|---|---|---|---|
+| Validation, 30 s pieces, all | 544 | 2.71 | 2.53 | 2.79 |
+| Validation, below 90 bpm | 397 | 2.26 | 2.12 | 2.75 |
+| Validation, 90 bpm or more | 147 | 3.92 | 3.65 | 2.91 |
+| Validation, 105 bpm or more | 44 | 4.83 | 8.78 | 2.54 |
+| Validation, full videos | 100 | 1.21 | 1.70 | 1.18 |
+| UBFC, full videos | 19 | 1.97 | 1.93 | 1.92 |
+| Validation pieces wrong by more than 10 bpm | 544 | 7.5 % | 6.2 % | 7.4 % |
+
+Neither try is clearly better over all pieces (95 % intervals: -1.15 to +0.86 and -0.51 to +0.72).
+
+**The second MLP only as a checker of F1+** (in the app since 2027-01-01, D112; its fair test on the final test people is still to come): the F1+ result is shown if the MLP agrees within 5 bpm and is sure enough, otherwise the app says "Not sure, please record again".
+
+| 30 s pieces | Number | Wrong by more than 10 bpm, now | With the checker | Not shown | Average error, now | With the checker |
+|---|---|---|---|---|---|---|
+| Validation (50 people) | 544 | 7.5 % | 2.1 % | 11.0 % | 2.71 | 1.30 |
+| Pilot (20 people) | 215 | 11.2 % | 1.7 % | 16.3 % | 4.27 | 1.15 |
+| Training people, never seen by that model | 1659 | 10.4 % | 1.6 % | 16.3 % | 4.03 | 1.55 |
 
 ## Both datasets together: 59 full videos
 
@@ -10,7 +55,7 @@ The single value is the average of the two datasets' MAEs, so each dataset count
 
 | Method | Single value | MAE | RMSE | Pearson r | Within 5 bpm | Within 10 bpm |
 |---|---|---|---|---|---|---|
-| **F1+ with step 1 (current best, in the app since 2026-12-30)** | **2.05** | 2.07 | 4.55 | 0.96 | 89.8 % | 94.9 % |
+| F1+ with step 1 (not confirmed on new people, D106) | **2.05** | 2.07 | 4.55 | 0.96 | 89.8 % | 94.9 % |
 | F1+ v1.0 | 2.44 | 2.60 | 6.16 | 0.92 | 88.1 % | 93.2 % |
 | POS, full face | 2.66 | 2.90 | 6.60 | 0.91 | 86.4 % | 93.2 % |
 | HR v3 | 2.79 | 3.22 | 7.40 | 0.90 | 84.7 % | 94.9 % |
@@ -97,7 +142,7 @@ The single value is the average of the two datasets' MAEs, so each dataset count
 
 - **Not final evidence.** F1+ and steps 1 to 3 were designed on these MCD people, and HR v3 was chosen using these UBFC videos. Each looks best on the data it was picked on.
 - **Steps 1 + 3 refuses some results** ("No clear result"), so its errors cover only the easier results it shows. Compare it with the others only together with the last column.
-- Step 2 failed its rule (D99). Step 3 narrowly missed its rule (D100) and was taken out because it needs HR v3 (D101). **The current best is F1+ with step 1.**
+- Step 2 failed its rule (D99). Step 3 narrowly missed its rule (D100) and was taken out because it needs HR v3 (D101). **Step 1 looked best here, but on 50 new people it was not confirmed (D106). The current best is F1+ v1.0 (D107).**
 - Steps 1 to 3 are scored with the person left out when their settings are calculated. On UBFC the settings come from the MCD people.
 - References differ: finger PPG for MCD-rPPG, the device's heart rate for UBFC.
 - "Always guess the average" uses the other people's average heart rate. A useful method must beat it. Its r is negative because leaving a person out pushes the guess the other way.

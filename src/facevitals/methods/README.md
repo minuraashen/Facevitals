@@ -4,9 +4,11 @@ Each method has its own file or folder. No method uses another method's code; sh
 
 | Method | Code | Status |
 |---|---|---|
-| **F1+ with step 1** | `f1_plus/step1.py` (app engine: `f1_plus/live.py`) | **Current best, in the main app** (D98, D103) |
-| F1+ v1.0 | `f1_plus/core.py` | Base of the method above (D96) |
+| **F1+ v1.0** | `f1_plus/core.py` (app engine: `f1_plus/live.py`) | **Current best, in the main app** (D96, D106, D107) |
+| Checker of F1+ | `f1_plus/checker.py`, small network `f1_plus/mlp.py`, its numbers `f1_plus/checker.json` | **In the main app**: decides whether the F1+ result is shown (D112) |
+| F1+ with step 1 | `f1_plus/step1.py` | Not confirmed on new people, not kept (D98, D106) |
 | F1+ v1.1, movement check | `f1_plus/core.py` + `f1_plus/movement.py` | Tested, not kept (D97) |
+| F1+ with the small MLP instead of the fixed mix | `f1_plus/mlp.py` (training and test: `benchmarks/mcd_mlp.py`) | Tested twice, not kept (D110, D111); the network is now the checker |
 | HR v3 | `hr_v3/` | Separate method, plain-window app `apps/hr_app.py` (D90) |
 | POS, full face | `pos_full_face.py` | Comparison |
 | CHROM, full face (F1) | `f1_chrom.py` | Comparison |

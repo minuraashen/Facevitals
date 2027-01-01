@@ -2,11 +2,13 @@
 {
   const $ = (id) => document.getElementById(id);
   const TICKS = 30, SHOW_PROCESSING_MS = 800;
-  const FIXES = [
-    ['Face out of view', 'Your face was out of view for too long.', 'Put the camera at eye level and keep your face inside the oval.'],
-    ['too short', 'The recording was too short.', 'Stay on this page until the ring is full.'],
-    ['too slow', 'The camera was too slow.', 'Close other apps that use the camera and add more light.'],
-    ['', 'No clear pulse was found.', 'Try even light on your face, and keep still.'],
+  const NONE = 'No result this time';
+  const FIXES = [ // [part of the problem, title, reason, what helps]
+    ['Not sure', 'Not sure, please record again', 'Your pulse was not clear enough, so we don’t show a heart rate.', 'Use even light on your face, keep still and don’t talk.'],
+    ['Face out of view', NONE, 'Your face was out of view for too long.', 'Put the camera at eye level and keep your face inside the oval.'],
+    ['too short', NONE, 'The recording was too short.', 'Stay on this page until the ring is full.'],
+    ['too slow', NONE, 'The camera was too slow.', 'Close other apps that use the camera and add more light.'],
+    ['', NONE, 'No clear pulse was found.', 'Try even light on your face, and keep still.'],
   ];
   let screen = '', wasRecording = false, processingUntil = 0, drawn = null;
 
@@ -67,10 +69,11 @@
     text('processing-note', `Using the whole ${total}-second recording.`);
 
     if (next === 'failed') {
-      const [, why, fix] = FIXES.find(([key]) => s.problem.includes(key));
-      text('fail-title', s.error ? 'The camera isn’t working' : 'No result this time');
+      const [, title, why, fix] = FIXES.find(([key]) => s.problem.includes(key));
+      text('fail-title', s.error ? 'The camera isn’t working' : title);
       text('fail-why', s.error || why);
       text('fail-fix', s.error ? 'Allow camera access for your terminal in System Settings, Privacy & Security, Camera. Then try again, or change the camera.' : fix);
+      text('again', s.error ? 'Try again' : 'Record again');
       $('again').onclick = () => send(s.error ? 'retry' : 'start');
     }
     if (next === 'result') {
@@ -95,6 +98,7 @@
       text('fail-title', 'FaceVitals has stopped');
       text('fail-why', 'The app is no longer running in the terminal.');
       text('fail-fix', 'Start it again there, then reload this page.');
+      text('again', 'Reload');
       $('again').onclick = () => location.reload();
     }
     setTimeout(poll, 200);

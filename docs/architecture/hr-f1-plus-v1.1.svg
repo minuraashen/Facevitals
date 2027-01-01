@@ -38,9 +38,9 @@
 <!-- IN -->
 <g id="node1" class="node">
 <title>IN</title>
-<path fill="#e8f0fb" stroke="#52749c" d="M580.98,-1293.6C580.98,-1293.6 274.5,-1293.6 274.5,-1293.6 268.5,-1293.6 262.5,-1287.6 262.5,-1281.6 262.5,-1281.6 262.5,-1267.2 262.5,-1267.2 262.5,-1261.2 268.5,-1255.2 274.5,-1255.2 274.5,-1255.2 580.98,-1255.2 580.98,-1255.2 586.98,-1255.2 592.98,-1261.2 592.98,-1267.2 592.98,-1267.2 592.98,-1281.6 592.98,-1281.6 592.98,-1287.6 586.98,-1293.6 580.98,-1293.6"/>
+<path fill="#e8f0fb" stroke="#52749c" d="M550.23,-1293.6C550.23,-1293.6 305.25,-1293.6 305.25,-1293.6 299.25,-1293.6 293.25,-1287.6 293.25,-1281.6 293.25,-1281.6 293.25,-1267.2 293.25,-1267.2 293.25,-1261.2 299.25,-1255.2 305.25,-1255.2 305.25,-1255.2 550.23,-1255.2 550.23,-1255.2 556.23,-1255.2 562.23,-1261.2 562.23,-1267.2 562.23,-1267.2 562.23,-1281.6 562.23,-1281.6 562.23,-1287.6 556.23,-1293.6 550.23,-1293.6"/>
 <text xml:space="preserve" text-anchor="middle" x="427.74" y="-1275.95" font-family="DejaVu Sans" font-size="11.00">Recorded RGB face video</text>
-<text xml:space="preserve" text-anchor="middle" x="427.74" y="-1263.95" font-family="DejaVu Sans" font-size="11.00">(experiment; F1+ v1.0 stays the candidate, the app uses HR v3)</text>
+<text xml:space="preserve" text-anchor="middle" x="427.74" y="-1263.95" font-family="DejaVu Sans" font-size="11.00">(experiment, not kept; the main app uses F1+ v1.0)</text>
 </g>
 <!-- T -->
 <g id="node2" class="node">
@@ -70,9 +70,9 @@
 <!-- K -->
 <g id="node4" class="node">
 <title>K</title>
-<path fill="#e8f0fb" stroke="#52749c" d="M531.48,-1065.3C531.48,-1065.3 324,-1065.3 324,-1065.3 318,-1065.3 312,-1059.3 312,-1053.3 312,-1053.3 312,-1038.9 312,-1038.9 312,-1032.9 318,-1026.9 324,-1026.9 324,-1026.9 531.48,-1026.9 531.48,-1026.9 537.48,-1026.9 543.48,-1032.9 543.48,-1038.9 543.48,-1038.9 543.48,-1053.3 543.48,-1053.3 543.48,-1059.3 537.48,-1065.3 531.48,-1065.3"/>
-<text xml:space="preserve" text-anchor="middle" x="427.74" y="-1047.65" font-family="DejaVu Sans" font-size="11.00">Kalman tracker, locks one face</text>
-<text xml:space="preserve" text-anchor="middle" x="427.74" y="-1035.65" font-family="DejaVu Sans" font-size="11.00">largest, most central face in the first second</text>
+<path fill="#e8f0fb" stroke="#52749c" d="M550.98,-1065.3C550.98,-1065.3 304.5,-1065.3 304.5,-1065.3 298.5,-1065.3 292.5,-1059.3 292.5,-1053.3 292.5,-1053.3 292.5,-1038.9 292.5,-1038.9 292.5,-1032.9 298.5,-1026.9 304.5,-1026.9 304.5,-1026.9 550.98,-1026.9 550.98,-1026.9 556.98,-1026.9 562.98,-1032.9 562.98,-1038.9 562.98,-1038.9 562.98,-1053.3 562.98,-1053.3 562.98,-1059.3 556.98,-1065.3 550.98,-1065.3"/>
+<text xml:space="preserve" text-anchor="middle" x="427.74" y="-1047.65" font-family="DejaVu Sans" font-size="11.00">Kalman tracker, locks one face after 1 s</text>
+<text xml:space="preserve" text-anchor="middle" x="427.74" y="-1035.65" font-family="DejaVu Sans" font-size="11.00">largest, most central one with face landmarks found</text>
 </g>
 <!-- L&#45;&gt;K -->
 <g id="edge2" class="edge">

@@ -16,7 +16,7 @@ Source: `references/2027-SP-Cup-Official-Document-FaceVitals.pdf`, sections 2.1�
 |---|---|---|
 | C1 | ≤50 lux at face | Exposure-aware quality, real low-light testing; synthetic degradation supplementary |
 | C2 | Skin-tone range and vitiligo | Diverse real data, ITA where valid, per-group error and prespecified tolerance |
-| C3 | Designated target among multiple faces | Explicit target designation policy (largest/most central at start, or operator selection), persistent target ID, re-detection, reset buffers on identity loss; test with a bystander present |
+| C3 | Designated target among multiple faces | Explicit target designation policy (largest/most central face with landmarks found at start, or operator selection), persistent target ID, re-detection, reset buffers on identity loss; test with a bystander present |
 | C4 | VGA ≤640×480, QVGA ≤320×240 | Robust ROI tracking; evaluate downsampled and real recordings |
 | C5 | ≤500 kbps and ≤10 fps; offline support | Timestamp-aware decoding; official condition uses plain frame-skip decimation + MPEG-4 ≤500 kbps re-encode (anti-aliased decimation reported only as a supplementary variant); fully offline runtime |
 | C6 | Ages 60–70+ | Real older participants with appropriate consent/approval; separate subgroup results |

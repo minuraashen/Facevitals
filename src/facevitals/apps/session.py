@@ -79,6 +79,8 @@ class Session:
             self.problem = "Face out of view for too long"
         elif res is None or not np.isfinite(res.clip_hr_raw):
             self.problem = "No usable pulse signal"
+        elif not getattr(res, "sure", True):  # the method itself does not trust its result (F1+: checker, D112)
+            self.problem = "Not sure, please record again"
         else:
             self.result, self.hr = res, float(res.clip_hr_raw)
 

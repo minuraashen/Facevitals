@@ -4,7 +4,10 @@ States: ``SEARCHING`` -> ``LOCKED`` -> ``LOST``.
 
 * Designation (automatic, ``largest_central_at_start``): once confirmed tracks have been
   visible for ``designation_window_s``, lock on the track with the best
-  area x centrality score. ``designate(track_id)`` is the operator override.
+  area x centrality score. With a landmark check (``has_landmarks``), only a track that was
+  checked for a whole window and had face landmarks in more than half of those checks can be
+  chosen, so a larger object that is not a face is passed over (D109). If there is none, keep
+  searching. ``designate(track_id)`` is the operator override.
 * Locked: the target track ID never changes to another face. Other faces are bystanders.
 * Lost: the target track was deleted (no detection for the tracker's ``max_missed_s``).
   Re-acquisition only within ``reacquire_window_s``, and only if exactly one confirmed track
@@ -18,6 +21,7 @@ States: ``SEARCHING`` -> ``LOCKED`` -> ``LOST``.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from enum import Enum
 
 import numpy as np
@@ -47,6 +51,7 @@ class TargetSelector:
         self.target_id: int | None = None
         self.reason = "no_face"
         self._first_seen: float | None = None
+        self._checks: dict[int, tuple[float, list[tuple[float, bool]]]] = {}  # track -> first time, last window of checks
         self._last_box: np.ndarray | None = None
         self._last_det_t: float | None = None
         self._lost_t: float | None = None
@@ -70,22 +75,45 @@ class TargetSelector:
         d = math.hypot(box[0] + box[2] / 2 - lb[0] - lb[2] / 2, box[1] + box[3] / 2 - lb[1] - lb[3] / 2)
         return d <= self.gate_centre_frac * lb[2]
 
-    def update(self, tracks: list[Track], t: float, frame_wh: tuple[int, int]) -> int | None:
-        """Advance the policy for one frame; returns the target track ID (or None)."""
+    def _faces(self, confirmed: list[Track], t: float, has_landmarks: Callable[[Track], bool]) -> list[Track]:
+        """Check every measured track on this frame; returns those that proved to be a face over the last window."""
+        out, checks = [], {}
+        for tr in confirmed:
+            first, seen = self._checks.get(tr.track_id, (t, []))
+            if tr.observed:
+                seen = [*seen, (t, has_landmarks(tr))]
+            seen = [s for s in seen if s[0] >= t - self.designation_window_s]
+            checks[tr.track_id] = first, seen
+            if t - first >= self.designation_window_s and 2 * sum(ok for _, ok in seen) > len(seen):
+                out.append(tr)
+        self._checks = checks
+        return out
+
+    def update(self, tracks: list[Track], t: float, frame_wh: tuple[int, int],
+               has_landmarks: Callable[[Track], bool] | None = None) -> int | None:
+        """Advance the policy for one frame; returns the target track ID (or None).
+
+        ``has_landmarks``: does the landmark model find a face in this track's box on this frame? Only asked
+        while searching. None = no landmark model, every confirmed track counts as a face.
+        """
         confirmed = [tr for tr in tracks if tr.confirmed]
         by_id = {tr.track_id: tr for tr in tracks}
         just_locked = False
 
         if self.state == TargetState.SEARCHING:
             if not confirmed:
-                self._first_seen, self.reason = None, "no_face"
+                self._first_seen, self.reason, self._checks = None, "no_face", {}
                 return None
             if self._first_seen is None:
                 self._first_seen = t
+            faces = confirmed if has_landmarks is None else self._faces(confirmed, t, has_landmarks)
             if t - self._first_seen < self.designation_window_s:
                 self.reason = "designating"
                 return None
-            best = max(confirmed, key=lambda tr: self._score(tr, frame_wh))
+            if not faces:
+                self.reason = "no_landmarks"
+                return None
+            best = max(faces, key=lambda tr: self._score(tr, frame_wh))
             self.target_id, self.state, self.reason = best.track_id, TargetState.LOCKED, "designated"
             self.epoch += 1
             just_locked = True

@@ -1,8 +1,8 @@
 flowchart TD
-    IN["Recorded RGB face video<br/>(also in the older live demo; the final app uses HR v3)"] --> T
+    IN["Recorded RGB face video<br/>(also in the older live demo; the main app uses F1+ v1.0)"] --> T
     subgraph S1["Step 1: Find the face"]
         T[Frames and true timestamps] --> L[MediaPipe face detector, every frame<br/>on a copy of at most 320 px]
-        L --> K[Kalman tracker, locks one face<br/>largest, most central face in the first second]
+        L --> K[Kalman tracker, locks one face after 1 s<br/>largest, most central one with face landmarks found]
         K --> S[MediaPipe Face Landmarker, 478 points, every frame<br/>on a face crop of at most 320 px]
     end
     subgraph S2["Step 2: Measure colour"]

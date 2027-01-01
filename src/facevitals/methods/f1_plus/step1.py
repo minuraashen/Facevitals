@@ -1,8 +1,8 @@
-"""F1+ with step 1 (D98): the current best method, used by the browser app (D103).
+"""F1+ with step 1 (D98): tested on 50 new people and not confirmed (D106). Not used by the app.
 
 Before tracking, each blended spectrum of F1+ v1.0 is divided by the usual background pattern to the power 0.25,
 which lowers the unfair advantage of low heart rates. The pattern is fixed: ``configs/deployment/f1_plus_step1.json``,
-the average of the 20 MCD-rPPG pilot people. Not yet confirmed on new people.
+the average of the 20 MCD-rPPG pilot people.
 """
 
 from __future__ import annotations

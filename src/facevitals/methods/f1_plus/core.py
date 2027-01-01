@@ -10,9 +10,9 @@ little movement -> nothing changes (same as v1.0); clear movement -> the part of
 the head and background movement is removed; too much movement -> the window is skipped. If fewer than half of the
 windows are left, there is no result.
 
-Step 1 is in ``step1.py``.
+Step 1 is in ``step1.py`` (not kept). Whether the result is safe to show is decided by ``checker.py`` (D112).
 
-Candidate method: chosen on 20 MCD-rPPG people, not yet confirmed on new ones.
+Chosen on 20 MCD-rPPG people; on 50 new ones it was better than F1-CHROM (D106). The method of the app (D107).
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from facevitals.rppg.classical.artefact import regress_out
 from facevitals.runtime.pipeline import FrameRecord, SignalStage, apply_overrides, load_config
 from facevitals.signal.tracking import viterbi, window_spectrum
 
-__all__ = ["CONFIG_VERSION", "F1Plus", "F1PlusResult", "blend", "estimate_f1_plus", "f1_config"]
+__all__ = ["CONFIG_VERSION", "F1Plus", "F1PlusResult", "blend", "estimate_f1_plus", "f1_config", "follow"]
 
 CONFIG_VERSION = "f1-plus-1.0"  # the candidate; passing movement measurements gives the 1.1 experiment
 WEIGHTS = {"chrom": 0.7, "pos": 0.3}
@@ -56,11 +56,17 @@ def f1_config() -> dict:
     return apply_overrides(load_config(), ["roi.ids=['full_skin']"])
 
 
-def blend(spectra: dict[str, np.ndarray]) -> np.ndarray:
+def blend(spectra: dict[str, np.ndarray], weights: dict[str, float] = WEIGHTS) -> np.ndarray:
     """Weighted geometric mean of unit-sum spectra: a peak needs support from both methods."""
-    g = sum(w * np.log(spectra[m] + FLOOR / GRID.size) for m, w in WEIGHTS.items())
+    g = sum(w * np.log(spectra[m] + FLOOR / GRID.size) for m, w in weights.items())
     p = np.exp(g - g.max())
     return p / p.sum()
+
+
+def follow(t: np.ndarray, spec: np.ndarray, dt: float = 1.0) -> np.ndarray:
+    """Tracked HR (bpm) at each update time; the track starts again after a missing update."""
+    runs = np.split(np.arange(t.size), np.flatnonzero(np.diff(t) > 1.5 * dt) + 1)
+    return np.concatenate([viterbi(GRID, np.log(spec[r] + 1e-12), TRACK_SIGMA_BPM, TRACK_JUMP) for r in runs])
 
 
 class _Spectra:
@@ -69,6 +75,7 @@ class _Spectra:
     def __init__(self, cfg: dict, move: tuple[np.ndarray, np.ndarray] | None = None):
         self.move, self.cleaned, self.skipped = move, 0, 0
         self.wave: tuple[np.ndarray, np.ndarray] | None = None  # latest CHROM pulse signal (time, value), for display
+        self.pair: np.ndarray | None = None  # latest CHROM and POS spectrum, before blending
         rp, buf = cfg["rppg"], cfg["buffer"]
         self.kw = {"band": tuple(cfg["hr"]["band_hz"]), "max_gap_s": buf["max_gap_s"],
                    "max_fill_frac": buf["max_fill_frac"], "detrend": rp["detrend"],
@@ -94,7 +101,9 @@ class _Spectra:
                 cols = movement_columns(ref, fs)
                 x = {m: regress_out(v, cols) for m, v in x.items()}
         self.wave = grid, x["chrom"]
-        return float(t), blend({m: window_spectrum(v, fs, GRID) for m, v in x.items()})
+        s = {m: window_spectrum(v, fs, GRID) for m, v in x.items()}
+        self.pair = np.stack([s["chrom"], s["pos"]])
+        return float(t), blend(s)
 
     def _reference(self, grid: np.ndarray) -> np.ndarray:
         """Movement measurements of this window on the pulse's time grid; a column that is mostly missing stays NaN."""
@@ -120,12 +129,14 @@ class F1Plus:
         self.spectra = _Spectra(cfg, move)
         self.stage = SignalStage(SignalBuffer.from_config(cfg["buffer"], cfg["roi"]["ids"]), self.spectra, self.dt)
         self.updates: list[tuple[float, np.ndarray]] = []
+        self.pairs: list[np.ndarray] = []  # CHROM and POS spectrum of each update, for the checker
 
     def push(self, record: FrameRecord) -> bool:
         """Add one frame; True when a new 1 s window was added."""
         u = self.stage.push(record)
         if u is not None:
             self.updates.append(u)
+            self.pairs.append(self.spectra.pair)
         return u is not None
 
     def adjust(self, spec: np.ndarray) -> np.ndarray:
@@ -139,9 +150,7 @@ class F1Plus:
             why = "too_much_movement" if skipped else "no_signal"
             return F1PlusResult(None, np.zeros(0), np.zeros(0), why, **counts)
         t, spec = np.array([u[0] for u in up]), np.array([u[1] for u in up])
-        spec = self.adjust(spec)
-        runs = np.split(np.arange(t.size), np.flatnonzero(np.diff(t) > 1.5 * self.dt) + 1)
-        track = np.concatenate([viterbi(GRID, np.log(spec[r] + 1e-12), TRACK_SIGMA_BPM, TRACK_JUMP) for r in runs])
+        track = follow(t, self.adjust(spec), self.dt)
         return F1PlusResult(float(np.median(track)), t, track, "", **counts)
 
 

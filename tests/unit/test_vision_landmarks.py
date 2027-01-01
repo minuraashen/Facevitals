@@ -16,6 +16,7 @@ from facevitals.vision.landmarks import (
     CropMargin,
     KeypointLandmarks,
     LandmarkModel,
+    Landmarks,
     create_landmark_model,
     face_frame,
     roi_polygons,
@@ -165,6 +166,70 @@ class FailingModel(LandmarkModel):
         return None
 
 
+class FaceIn(LandmarkModel):
+    """Finds landmarks only in boxes near ``centre``, and in others on every ``fluke``-th frame; can be switched off."""
+
+    name, scheme = "stub", "stub"
+
+    def __init__(self, centre, fluke=0):
+        super().__init__()
+        self.centre, self.fluke, self.on, self.calls = np.array(centre, float), fluke, True, 0
+
+    def fit(self, rgb, box, keypoints=None):
+        self.calls += 1
+        x, y, w, h = box
+        real = np.hypot(*(np.array([x + w / 2, y + h / 2]) - self.centre)) < 30
+        fluke = self.fluke and int(rgb[0, 0, 0]) % self.fluke == 0  # the first pixel carries the frame number
+        return Landmarks(np.zeros((1, 2)), self.scheme, (0, 0, 1, 1), 0.0, 0.0) if self.on and (real or fluke) else None
+
+
+FACE, OBJECT = (150.0, 200.0, 110.0, 110.0), (330.0, 180.0, 160.0, 160.0)  # the object is larger and more central
+IN_FACE = (205, 255)
+
+
+def scene(model, boxes_per_frame, fe=None, start=0):
+    fe = fe or FaceFrontend(StubDetector(None), create_tracker("kalman"), TargetSelector(), landmark_model=model)
+    out = []
+    for i, boxes in enumerate(boxes_per_frame, start):
+        rgb = np.zeros((480, 640, 3), np.uint8)
+        rgb[0, 0] = i % 250
+        out.append(fe.process(Frame(rgb=rgb, timestamp_s=i / 30, sequence_id=i, source_id="s"),
+                              detections=[FaceDetection(b, 0.9) for b in boxes]))
+    return out
+
+
+@pytest.mark.parametrize("fluke", [0, 5])
+def test_larger_object_without_landmarks_is_not_chosen(fluke):
+    """D109: the object must lose even when landmarks are 'found' on it now and then."""
+    res = scene(FaceIn(IN_FACE, fluke), [[FACE, OBJECT]] * 90)
+    assert res[-1].target is not None and res[-1].target_epoch == 1
+    assert {r.target.bbox_xywh[0] for r in res if r.target is not None} == {FACE[0]}
+    # without a landmark model the old choice stays: largest and most central
+    assert scene(None, [[FACE, OBJECT]] * 90)[-1].target.bbox_xywh[0] == OBJECT[0]
+
+
+def test_single_face_is_locked_on_the_same_frame_with_and_without_the_check():
+    first = [next(i for i, r in enumerate(scene(m, [[FACE]] * 60)) if r.target is not None) for m in (None, FaceIn(IN_FACE))]
+    assert first[0] == first[1]
+
+
+def test_no_lock_without_landmarks_then_the_person_arrives():
+    res = scene(FaceIn(IN_FACE), [[OBJECT]] * 90 + [[OBJECT, FACE]] * 60)
+    assert all(r.target_id is None for r in res[:90]) and res[89].target_reason == "no_landmarks"
+    lock = next(i for i, r in enumerate(res) if r.target is not None)
+    assert res[lock].target.bbox_xywh[0] == FACE[0] and 90 + 30 <= lock <= 90 + 34  # seen for a full second first
+
+
+def test_locked_face_is_kept_when_landmarks_fail_and_others_are_no_longer_checked():
+    model = FaceIn(IN_FACE)
+    fe = FaceFrontend(StubDetector(None), create_tracker("kalman"), TargetSelector(), landmark_model=model)
+    before = scene(model, [[FACE, OBJECT]] * 60, fe)[-1]
+    model.on, model.calls = False, 0
+    after = scene(model, [[FACE, OBJECT]], fe, start=60)[-1]  # one more frame
+    assert after.target_id == before.target_id and after.target.landmarks_xy is None
+    assert model.calls == 1
+
+
 @pytest.mark.parametrize("model, expected", [(KeypointLandmarks(), "keypoints_mediapipe6"), (FailingModel(), None)])
 def test_frontend_landmarks_for_target_only(model, expected):
     fe = FaceFrontend(StubDetector(None), create_tracker("kalman"), TargetSelector(), landmark_model=model)
@@ -173,8 +238,11 @@ def test_frontend_landmarks_for_target_only(model, expected):
     for i in range(45):
         frame = Frame(rgb=np.zeros((480, 640, 3), np.uint8), timestamp_s=i / 30, sequence_id=i, source_id="s")
         r = fe.process(frame, detections=[FaceDetection(a, 0.9, kp_a), FaceDetection(b, 0.8, kp_a - 200)])
+    if expected is None:  # landmarks never found: nothing is chosen (D109)
+        assert r.target is None and r.target_reason == "no_landmarks"
+        return
     assert r.target is not None and r.target.landmark_scheme == expected
-    assert (r.landmarks is not None) == (expected is not None)
+    assert r.landmarks is not None
     bystander = next(t for t in r.tracks if not t.is_designated_target)
     assert bystander.landmark_scheme == "keypoints_mediapipe6"  # detector keypoints, no model run
     assert "landmarks" in r.ms

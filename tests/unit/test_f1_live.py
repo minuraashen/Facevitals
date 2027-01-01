@@ -1,7 +1,10 @@
-"""App engine for F1+ with step 1, with a stand-in for the face pass (synthetic colours, no video)."""
+"""App engine for F1+, with a stand-in for the face pass (synthetic colours, no video)."""
+
+import re
 
 import numpy as np
 import pytest
+from test_f1_checker import without_pulse
 from test_f1_plus import records
 
 from facevitals.apps import hr_web
@@ -51,6 +54,14 @@ def test_final_and_live_values(monkeypatch):
 def test_face_out_of_view_gives_no_number(monkeypatch):
     s, _ = run(monkeypatch, records(72, seconds=26, lost=[(12, 24)]), 25.0)
     assert s.hr is None and "Face out of view" in s.problem
+
+
+def test_unclear_recording_gives_no_number(monkeypatch):
+    s, _ = run(monkeypatch, without_pulse(1, seconds=26), 25.0)
+    assert s.hr is None and s.result is None and s.problem == "Not sure, please record again"
+    assert s.live  # the small "(not final)" values are not checked
+    keys = re.findall(r"^ +\['([^']*)', (?:NONE|')", (hr_web.WEB / "app.js").read_text(), re.MULTILINE)
+    assert next(k for k in keys if k in s.problem) == "Not sure"  # the page shows the right reason
 
 
 def test_browser_app_uses_f1_plus():

@@ -63,7 +63,8 @@ def save_records(path: Path, records: Sequence[FrameRecord], roi_ids: Sequence[R
 
 
 def load_records(path: Path) -> tuple[list[FrameRecord], dict]:
-    z = np.load(path, allow_pickle=False)
+    with np.load(path, allow_pickle=False) as f:
+        z = {k: f[k] for k in f.files}  # once: every f[k] unpacks the whole array again
     if str(z["format"]) != FORMAT:
         raise ValueError(f"{path}: unknown cache format {z['format']}")
     roi_ids = tuple(RoiId(str(r)) for r in z["roi_ids"])

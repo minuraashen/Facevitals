@@ -3,13 +3,13 @@ digraph HrF1Chrom {
  node [shape=box,style="rounded,filled",fillcolor="#e8f0fb",color="#52749c",fontname="DejaVu Sans",fontsize=11,margin=".17,.10"];
  edge [color="#687b90",arrowsize=.65,fontname="DejaVu Sans",fontsize=9];
 
- IN [label="Recorded RGB face video\n(also in the older live demo; the final app uses HR v3)"];
+ IN [label="Recorded RGB face video\n(also in the older live demo; the main app uses F1+ v1.0)"];
 
  subgraph cluster_face {
   label="Step 1: Find the face"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
   T [label="Frames + true timestamps"];
   L [label="MediaPipe face detector, every frame\non a copy of at most 320 px"];
-  K [label="Kalman tracker, locks one face\nlargest, most central face in the first second"];
+  K [label="Kalman tracker, locks one face after 1 s\nlargest, most central one with face landmarks found"];
   S [label="MediaPipe Face Landmarker, 478 points, every frame\non a face crop of at most 320 px"];
   T->L->K->S;
  }

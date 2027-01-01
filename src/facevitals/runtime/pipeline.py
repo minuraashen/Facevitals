@@ -38,7 +38,7 @@ __all__ = ["FRONTEND_CODE_VERSION", "FrameRecord", "FrontendStage", "HrPipeline"
            "apply_overrides", "frontend_key", "load_config"]
 
 # Bump when frontend code changes the numbers it produces (invalidates ROI caches).
-FRONTEND_CODE_VERSION = "frontend-1"
+FRONTEND_CODE_VERSION = "frontend-2"
 DEFAULT_CONFIG = Path("configs/deployment/round1_classical.yaml")
 
 
