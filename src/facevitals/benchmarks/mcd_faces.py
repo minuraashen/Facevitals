@@ -21,37 +21,21 @@ from pathlib import Path
 
 import numpy as np
 
-from facevitals.benchmarks.mcd_pilot import ROOT, stamps
-from facevitals.datasets.mcd import FRONT, read_split
+from facevitals.benchmarks.mcd_pilot import ROOT, stamps, ubfc_clips
+from facevitals.datasets.mcd import FRONT, MORE, MORE_SIZES, SPLIT, read_split
+from facevitals.methods.patch_net.core import face_grid
 
 OUT = Path("outputs/benchmarks/mcd_faces")
 REGIONS = ("forehead", "left_cheek", "right_cheek", "full_skin")
-CELLS, CELL_PX = 6, 32
-# outer eye corners and mouth corners (MediaPipe numbers) and their fixed places in the lined-up face, 0 to 1
-POINTS = (33, 263, 61, 291)
-PLACES = np.array([[0.205, 0.30], [0.795, 0.30], [0.335, 0.74], [0.665, 0.74]])
 
 
-def align(pts: np.ndarray, places: np.ndarray) -> np.ndarray:
-    """Best 2 x 3 shift + turn + resize (least squares) that takes ``pts`` to ``places``."""
-    x, y = pts[:, 0], pts[:, 1]
-    o, i = np.zeros(len(pts)), np.ones(len(pts))
-    a = np.vstack([np.column_stack([x, -y, i, o]), np.column_stack([y, x, o, i])])
-    c, s, tx, ty = np.linalg.lstsq(a, places.T.ravel(), rcond=None)[0]
-    return np.array([[c, -s, tx], [s, c, ty]])
+def source(name: str) -> tuple[Path, np.ndarray | None]:
+    """Video file and frame times; None = the times written in the file are right (UBFC)."""
+    if f"_{FRONT}_" in name:
+        return ROOT / f"video/{name}.avi", stamps(ROOT / f"meta/{name}.txt")[1]
+    from facevitals.benchmarks.round1.hr_diagnostic import DATA_ROOTS
 
-
-def face_grid(rgb: np.ndarray, landmarks: np.ndarray | None) -> np.ndarray:
-    """Average colour of each grid cell, row by row (36 x 3)."""
-    import cv2
-
-    if landmarks is None or len(landmarks) < 468:
-        return np.full((CELLS**2, 3), np.nan, np.float32)
-    n = CELLS * CELL_PX
-    # -0.5: cell borders lie on pixel edges, OpenCV counts from pixel centres
-    face = cv2.warpAffine(rgb, align(np.asarray(landmarks, float)[list(POINTS)], PLACES * n - 0.5), (n, n),
-                          flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    return face.reshape(CELLS, CELL_PX, CELLS, CELL_PX, 3).mean((1, 3), dtype=np.float64).reshape(-1, 3).astype(np.float32)
+    return DATA_ROOTS["ubfc"] / ubfc_clips()[name]["video_path"], None
 
 
 def job(name: str) -> dict:
@@ -67,14 +51,14 @@ def job(name: str) -> dict:
     cv2.setNumThreads(1)
     t0 = time.time()
     stage = FrontendStage.from_config(apply_overrides(load_config(), [f"roi.ids={list(REGIONS)}"]))
-    _, ft = stamps(ROOT / f"meta/{name}.txt")
+    video, ft = source(name)
     records, grid, move, last = [], [], [], -1.0
     try:
-        with VideoFileSource(ROOT / f"video/{name}.avi") as src:
+        with VideoFileSource(video) as src:
             for i, f in enumerate(src):
-                if i >= len(ft):
+                if ft is not None and i >= len(ft):
                     break
-                last = max(float(ft[i] - ft[0]), last + 1e-3)
+                last = f.timestamp_s if ft is None else max(float(ft[i] - ft[0]), last + 1e-3)
                 r, rec = stage.process(replace(f, timestamp_s=last))
                 rgb, lm = np.asarray(f.rgb), None if r.target is None else r.target.landmarks_xy
                 records.append(rec)
@@ -87,18 +71,23 @@ def job(name: str) -> dict:
     part = OUT / f"part_{name}.npz"  # the records get their real name last: they mark the video as done
     save_records(part, records, tuple(RoiId(x) for x in REGIONS), {"clip_id": name})
     part.rename(OUT / f"{name}.npz")
-    return {"clip": name, "frames": len(records), "frames_meta": len(ft),
+    return {"clip": name, "frames": len(records), "frames_meta": None if ft is None else len(ft),
             "face_pct": round(100 * np.mean([r.obs is not None for r in records]), 1),
             "grid_pct": round(100 * float(np.isfinite(np.array(grid)[:, 0, 0]).mean()), 1), "s": round(time.time() - t0, 1)}
 
 
 def names(group: str) -> list[str]:
-    return [f"{p}_{FRONT}_{s}" for p, g in sorted(read_split().items()) if g == group for s in ("before", "after")]
+    """Front videos of a people group of D105 or of the 20 ``pilot`` people of D94 (development only); or the ``ubfc`` clips."""
+    if group == "ubfc":
+        return sorted(ubfc_clips())
+    people = (json.loads((ROOT / "pilot20.json").read_text())["patient_ids"] if group == "pilot"
+              else [p for p, g in sorted(read_split(MORE if group in MORE_SIZES else SPLIT).items()) if g == group])
+    return [f"{p}_{FRONT}_{s}" for p in people for s in ("before", "after")]
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("groups", nargs="+", choices=("train", "val"))
+    ap.add_argument("groups", nargs="+", choices=("train", "val", "pilot", "ubfc", *MORE_SIZES))
     ap.add_argument("--workers", type=int, default=5)
     ap.add_argument("--limit", type=int, help="only the first N videos, to try it out")
     a = ap.parse_args(argv)

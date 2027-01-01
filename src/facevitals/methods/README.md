@@ -1,11 +1,12 @@
 # Heart-rate methods
 
-Each method has its own file or folder. No method uses another method's code; shared parts are listed below.
+Each method has its own file or folder. No method uses another method's code, except that the patch network uses the tracking and the head movement measurement of F1+; shared parts are listed below.
 
 | Method | Code | Status |
 |---|---|---|
-| **F1+ v1.0** | `f1_plus/core.py` (app engine: `f1_plus/live.py`) | **Current best, in the main app** (D96, D106, D107) |
-| Checker of F1+ | `f1_plus/checker.py`, small network `f1_plus/mlp.py`, its numbers `f1_plus/checker.json` | **In the main app**: decides whether the F1+ result is shown (D112) |
+| **Patch network** | `patch_net/core.py` (the method, NumPy only), `patch_net/live.py` (app engine), `patch_net/net.py` (the same network in PyTorch, for training; training and test: `benchmarks/mcd_patch.py`) | **In the main app** (D115); best on 50 new people (D114). Its trained numbers are in `deployment/models/patch_net/`, only on the computer that trained it, not in Git |
+| **F1+ v1.0** | `f1_plus/core.py` (app engine: `f1_plus/live.py`) | Separate method (D96, D106); in the main app until 2027-01-02, where it still gives the small live values |
+| Checker of F1+ | `f1_plus/checker.py`, small network `f1_plus/mlp.py`, its numbers `f1_plus/checker.json` | Belongs to F1+: decides whether its result is shown (D112); in the main app until 2027-01-02 |
 | F1+ with step 1 | `f1_plus/step1.py` | Not confirmed on new people, not kept (D98, D106) |
 | F1+ v1.1, movement check | `f1_plus/core.py` + `f1_plus/movement.py` | Tested, not kept (D97) |
 | F1+ with the small MLP instead of the fixed mix | `f1_plus/mlp.py` (training and test: `benchmarks/mcd_mlp.py`) | Tested twice, not kept (D110, D111); the network is now the checker |
@@ -24,7 +25,7 @@ F1+ steps 2 and 3 failed their tests, so they exist only as experiments in `benc
 | 2SR | `rppg/classical/twosr.py` | `benchmarks/round1/hr_2sr.py` |
 | CHROM, 21 face patches (V4) | `configs/deployment/round1_classical_v4.yaml` | `benchmarks/round1/hr_fullskin.py` |
 | CHROM + noise removal | `rppg/classical/artefact.py` | `benchmarks/round1/hr_artefact.py` |
-| Small patch network | `rppg/neural/patchnet.py` | `benchmarks/round1/hr_patchnet.py` |
+| Small patch network, first try (D83; not the one in `patch_net/`) | `rppg/neural/patchnet.py` | `benchmarks/round1/hr_patchnet.py` |
 | EfficientPhys-C | external toolbox | `benchmarks/round1/hr_efficientphys.py` |
 
 ## Shared parts

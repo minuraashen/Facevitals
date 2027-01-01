@@ -44,10 +44,22 @@ KEYS = ("t", "rgb", "cnt", "motion", "box", "face_ok", "enhanced")
 
 
 def stamps(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    """(first column, seconds since epoch) of a ``value  date time`` file."""
-    rows = [ln.split() for ln in path.read_text().splitlines() if ln.strip()]
-    return (np.array([float(r[0]) for r in rows]),
-            np.array([datetime.fromisoformat(f"{r[1]} {r[2]}").timestamp() for r in rows]))
+    """(first column, seconds since epoch) of a ``value  date time`` file.
+
+    A finger-pulse file (``.PW``) is read only up to its first damaged line: in the one damaged file known, old data follow
+    it and time jumps back (D114). In a file of frame times every line must be right.
+    """
+    values, times = [], []
+    for row in (line.split() for line in path.read_text().splitlines() if line.strip()):
+        try:
+            value, time_s = float(row[0]), datetime.fromisoformat(f"{row[1]} {row[2]}").timestamp()
+        except (ValueError, IndexError):
+            if path.suffix != ".PW":
+                raise
+            break
+        values.append(value)
+        times.append(time_s)
+    return np.array(values), np.array(times)
 
 
 def extract_job(name: str) -> dict:

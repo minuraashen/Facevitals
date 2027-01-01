@@ -9,7 +9,7 @@ import numpy as np
 
 FACE_TIMEOUT_S = 1.0  # no face for longer: warn, and blank the live value
 RECORD_S = 30.0  # D92: shorter recordings were less accurate, 40 s not significantly better
-MIN_S, MAX_S = 10.0, 120.0  # one 8 s window plus margin; bounded memory
+MIN_S, MAX_S = 10.0, 120.0  # one 8 s window plus margin (a method can ask for more, ``min_s``); bounded memory
 MIN_FACE_FRAC = 0.8  # engineering limits, not tuned on data
 MIN_FPS = 9.0
 
@@ -67,22 +67,32 @@ class Session:
     def process(self) -> None:
         """Final HR from the whole recording."""
         self.state = "done"
+        shortest, needs = getattr(self.eng, "min_s", MIN_S), getattr(self.eng, "min_fps", 0.0)
         res, a = self.eng.finish()
         self.eng = None  # finish() closed it
         n = len(a["t"])
         span = float(a["t"][-1] - a["t"][0]) if n > 1 else 0.0
-        if span < MIN_S - 1:
+        if span < shortest - 1:
             self.problem = "Recording too short"
         elif (n - 1) / span < MIN_FPS:
             self.problem = f"Camera too slow ({(n - 1) / span:.0f} fps)"
+        elif slowest_fps(a["t"]) < needs:
+            self.problem = f"Camera too slow ({slowest_fps(a['t']):.0f} fps)"
         elif np.isfinite(a["rgb"][:, 0]).all(axis=1).mean() < MIN_FACE_FRAC:
             self.problem = "Face out of view for too long"
         elif res is None or not np.isfinite(res.clip_hr_raw):
             self.problem = "No usable pulse signal"
-        elif not getattr(res, "sure", True):  # the method itself does not trust its result (F1+: checker, D112)
+        elif not getattr(res, "sure", True):  # the method itself does not trust its result (D112, D115)
             self.problem = "Not sure, please record again"
         else:
             self.result, self.hr = res, float(res.clip_hr_raw)
+
+
+def slowest_fps(t: np.ndarray, seconds: float = 10.0) -> float:
+    """Pictures per second in the slowest ``seconds`` of a recording (0 if it is shorter than that)."""
+    count = np.arange(t.size) - np.searchsorted(t, t - seconds - 1e-9)
+    whole = t - t[0] >= seconds - 1e-9
+    return float(count[whole].min() / seconds) if whole.any() else 0.0
 
 
 def open_camera(index: int):

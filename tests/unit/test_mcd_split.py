@@ -29,3 +29,28 @@ def test_locked_file_and_wanted_files(tmp_path):
     with mcd.SPLIT.open() as fh:
         next(fh)
         assert csv.DictReader(fh).fieldnames == ["group_id", "subject_ids", "split"]
+
+
+def test_more_people_come_only_from_those_left_over():
+    hr = {str(i): {"before": 60.0 + i % 40, "after": 70.0 + i % 80} for i in range(600)}
+    used = {str(i) for i in range(270)}
+    g = mcd.more_people(hr, used)
+    assert Counter(g.values()) == mcd.MORE_SIZES and not set(g) & used and g == mcd.more_people(hr, used)
+    top = {p: max(h.values()) for p, h in hr.items()}
+    left = [top[p] for p in hr if p not in used and p not in g]
+    assert min(top[p] for p in g if g[p] == "extra") >= max(left)  # nobody with a higher heart rate was left out
+    strata = [mcd.stratum(*hr[p].values()) for p in hr if p not in used]
+    for s, n in Counter(strata).items():
+        share = sum(mcd.stratum(*hr[p].values()) == s for p in g if g[p] == "fresh") / 50
+        assert share == pytest.approx(n / len(strata), abs=0.02)  # less than one person of 50 off
+
+
+def test_second_file_has_no_person_of_the_first():
+    if not mcd.MORE.exists():
+        pytest.skip("not made yet")
+    g, pilot = mcd.read_split(mcd.MORE), mcd.ROOT / "pilot20.json"
+    assert Counter(g.values()) == mcd.MORE_SIZES and not set(g) & set(mcd.read_split())
+    if pilot.exists():
+        assert not set(g) & set(json.loads(pilot.read_text())["patient_ids"])
+    with pytest.raises(SystemExit):
+        mcd.more(mcd.MORE)

@@ -1,0 +1,38 @@
+flowchart TD
+    IN["Recorded RGB face video, 30 s (the method of the main app)<br/>at least 20 pictures per second in every 10 s, steady light"] --> T
+    subgraph S1["Step 1: Find the face"]
+        T["Same face finding and tracking as F1+<br/>478 face points in every frame"] --> A["Turn, move and resize the face<br/>so that eyes and mouth are always in the same place"]
+    end
+    subgraph S2["Step 2: Measure"]
+        P["6 x 6 = 36 face patches<br/>mean RGB of each, per frame"]
+        M["Background colour, head position,<br/>size, tilt and turn, per frame"]
+    end
+    A --> P
+    A --> M
+    P --> C["15 even samples per second<br/>change against the 2 s around each moment (steady brightness does not matter)"]
+    M --> C
+    subgraph S3["Step 3: The network (76,911 trained numbers)"]
+        F["The same 16 small filters on every patch"] --> W["Choose the patches with a good pulse<br/>4 different weightings of the 36 patches"]
+        W --> X["Filters over time (about 6 s)<br/>make one clean pulse signal"]
+        X --> S["Spectrum of each 10 s, every 1 s (21 in 30 s)"]
+        S --> H["Score for every heart rate, 42-180 bpm<br/>from the spectrum around it, at half and at double<br/>the network is not told which rate it scores"]
+    end
+    C --> F
+    C -->|background and movement| X
+    H --> V["Same tracking as F1+<br/>smooth heart-rate path over time"]
+    V --> Q["Median of the track = heart rate<br/>Is the network sure of it? limit 0.425, from the training people"]
+    Q -->|yes| D["HEART RATE"]
+    Q -->|no| U["Not sure, please record again<br/>no number is shown"]
+    L["Training only<br/>finger pulse = the right answer for every 10 s<br/>sped-up and slowed-down copies, recordings without a pulse<br/>never an input of the network"] -.-> H
+    classDef core fill:#dcfce7,stroke:#3f8f5b,color:#222;
+    classDef extra fill:#fef3c7,stroke:#b58b2a,color:#222;
+    classDef out fill:#bbf7d0,stroke:#3f8f5b,color:#222;
+    classDef added fill:#ede4fb,stroke:#7a52b3,stroke-width:2px,color:#222;
+    classDef stop fill:#fde2e2,stroke:#b45454,color:#222;
+    classDef training fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:5 5,color:#4b5563;
+    class P core;
+    class M extra;
+    class F,W,X,H added;
+    class D out;
+    class U stop;
+    class L training;

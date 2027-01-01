@@ -1,7 +1,7 @@
 """FaceVitals app in the browser: record 30 s with the camera, then show one final heart rate.
 
-Method: F1+ v1.0 (D96, D107), the best of our methods on 50 new people (D106). Its checker (D112) decides whether the
-result is clear enough to show; otherwise the page says "Not sure, please record again".
+Method: the patch network (D113 to D115), the best of our methods on 50 new people (D114). It shows its result only if
+it is sure enough; otherwise the page says "Not sure, please record again". The small live values come from F1+.
 
     python -m facevitals.apps.hr_web                  # opens http://127.0.0.1:8765 in the browser
     python -m facevitals.apps.hr_web --camera 1       # start with another camera (it can also be changed on the page)
@@ -10,12 +10,15 @@ result is clear enough to show; otherwise the page says "Not sure, please record
 ``--video`` trusts the times written in the file. About 1 in 4 MCD-rPPG files has a wrong frame rate, which gives a wrong
 heart rate (D112); the benchmarks use the separate time files of that dataset.
 
+The camera must give at least 20 pictures per second, and the light must be steady: light that gets brighter and darker in
+a rhythm can be mistaken for a pulse (D115).
+
 The recording rules are ``session.Session``; this file adds the page and the method. Python reads the camera, and the page
 gets a preview and the numbers. Everything stays on this computer: the server listens on 127.0.0.1 only, refuses
 requests from other websites, needs no internet, and never writes video to disk.
 
 The camera is released on the result screen, and when no page has been open for a few seconds.
-Stop the app with Ctrl+C. Research prototype, not a medical device; the checker still needs its fair test on new people.
+Stop the app with Ctrl+C. Research prototype, not a medical device; tested on recordings of two datasets, not on other webcams.
 """
 
 from __future__ import annotations
@@ -34,8 +37,9 @@ import cv2
 import numpy as np
 
 from facevitals.acquisition.app_video import iter_frames, probe
-from facevitals.apps.session import MAX_S, MIN_S, RECORD_S, Session, open_camera, report
-from facevitals.methods.f1_plus.live import F1PlusEngine
+from facevitals.apps.session import MAX_S, RECORD_S, Session, open_camera, report
+from facevitals.methods.patch_net.core import FILE
+from facevitals.methods.patch_net.live import PatchNetEngine
 
 WEB = Path(__file__).with_name("web")
 FILES = {  # the only files served
@@ -74,7 +78,7 @@ class App:
     def __init__(self, camera=0, seconds=RECORD_S, video: Path | None = None, show_live=True,
                  session: Session | None = None, opener=open_camera):
         self.camera, self.video, self.show_live, self.opener = camera, video, show_live, opener
-        self.s = session or Session(seconds=None if video else seconds, engine=F1PlusEngine)
+        self.s = session or Session(seconds=None if video else seconds, engine=PatchNetEngine)
         self.total = seconds
         if video:
             info = probe(str(video))
@@ -303,8 +307,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--no-browser", action="store_true", help="do not open the page automatically")
     a = p.parse_args(argv)
-    if not MIN_S <= a.seconds <= MAX_S:
-        p.error(f"--seconds must be between {MIN_S:.0f} and {MAX_S:.0f}")
+    if not PatchNetEngine.min_s <= a.seconds <= MAX_S:
+        p.error(f"--seconds must be between {PatchNetEngine.min_s:.0f} and {MAX_S:.0f}")
+    if not FILE.is_file():
+        p.error(f"the trained network is missing: {FILE} (it is not in Git; copy it there)")
     if a.video and not a.video.is_file():
         p.error(f"no such file: {a.video}")
     app = App(a.camera, a.seconds, a.video, show_live=not a.hide_live)

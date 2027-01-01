@@ -127,7 +127,7 @@ def rule(val: dict, ubfc: dict, new: str) -> dict[str, bool]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("stage", choices=("spectra", "tune", "check"))
-    ap.add_argument("group", nargs="?", choices=("train", "val"), default="train")
+    ap.add_argument("group", nargs="?", choices=("train", "val", "fresh"), default="train")
     ap.add_argument("--workers", type=int, default=5)
     a = ap.parse_args(argv)
     OUT.mkdir(parents=True, exist_ok=True)

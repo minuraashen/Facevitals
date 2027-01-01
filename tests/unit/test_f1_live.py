@@ -1,4 +1,4 @@
-"""App engine for F1+, with a stand-in for the face pass (synthetic colours, no video)."""
+"""Engine of F1+ (in the app until D115), with a stand-in for the face pass (synthetic colours, no video)."""
 
 import re
 
@@ -62,7 +62,3 @@ def test_unclear_recording_gives_no_number(monkeypatch):
     assert s.live  # the small "(not final)" values are not checked
     keys = re.findall(r"^ +\['([^']*)', (?:NONE|')", (hr_web.WEB / "app.js").read_text(), re.MULTILINE)
     assert next(k for k in keys if k in s.problem) == "Not sure"  # the page shows the right reason
-
-
-def test_browser_app_uses_f1_plus():
-    assert hr_web.App(opener=lambda i: None).s.engine is f1_live.F1PlusEngine

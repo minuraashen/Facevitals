@@ -3,7 +3,7 @@
 import cv2
 import numpy as np
 
-from facevitals.benchmarks.mcd_faces import CELLS, PLACES, POINTS, align, face_grid
+from facevitals.methods.patch_net.core import CELLS, PLACES, POINTS, align, face_grid
 
 
 def test_grid_follows_a_turned_and_moved_face():

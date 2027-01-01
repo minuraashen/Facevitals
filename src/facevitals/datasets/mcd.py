@@ -1,9 +1,11 @@
 """MCD-rPPG (public, CC BY 4.0): fixed people groups for training, validation and the final test, and their download.
 
     python -m facevitals.datasets.mcd split                   # made once; refuses to overwrite (D105)
+    python -m facevitals.datasets.mcd more                    # made once: two more groups from the people left over (D114)
     python -m facevitals.datasets.mcd download --workers 4    # continues where it stopped; every file is checked
 
-Groups: ``datasets/splits/mcd_v1.csv`` (ID numbers only). Front videos for everyone, phone videos for the test group.
+Groups: ``datasets/splits/mcd_v1.csv`` and ``mcd_v2.csv`` (ID numbers only). Front videos for everyone, phone videos for
+the test group.
 The finger pulse is for training and scoring only, never an input of the heart-rate method.
 """
 
@@ -29,6 +31,8 @@ SPLIT = Path("datasets/splits/mcd_v1.csv")
 REVISION = "bf59b3cd1414c2a510d83c3125f16bb87d469ebb"  # dataset version on Hugging Face
 URL = f"https://huggingface.co/datasets/kyegorov/mcd_rppg/resolve/{REVISION}/"
 SIZES = {"train": 150, "val": 50, "test": 50}
+MORE = Path("datasets/splits/mcd_v2.csv")
+MORE_SIZES = {"fresh": 50, "extra": 45}  # new validation people with the usual mix; training people with the highest heart rates
 SEED = 2027
 FRONT, PHONE = "FullHDwebcam", "IriunWebcam"
 
@@ -64,26 +68,64 @@ def make_split(people: dict[str, str], sizes: dict[str, int], seed: int) -> dict
     return out
 
 
-def split(path: Path = SPLIT) -> None:
-    if path.exists():
-        raise SystemExit(f"{path} exists and is locked; a new choice needs a new file name and decision")
-    pilot = set(json.loads((ROOT / "pilot20.json").read_text())["patient_ids"])
+def readings() -> dict[str, dict[str, float]]:
+    """The dataset's own pulse reading of every person at rest (``before``) and after exercise (``after``)."""
     hr: dict[str, dict[str, float]] = defaultdict(dict)
     with (ROOT / "db.csv").open() as fh:
         for r in csv.DictReader(fh):
             hr[r["patient_id"]][r["step"]] = float(r["pulse"])
-    st = {p: stratum(h["before"], h["after"]) for p, h in hr.items() if p not in pilot}
+    return hr
+
+
+def same_mix(people: dict[str, str], n: int, seed: int) -> list[str]:
+    """``n`` people drawn at random, every stratum with its share of all ``people`` (rounded by largest remainder)."""
+    by = defaultdict(list)
+    for p in sorted(people):
+        by[people[p]].append(p)
+    want = {s: n * len(v) / len(people) for s, v in by.items()}
+    take = {s: int(w) for s, w in want.items()}
+    for s in sorted(want, key=lambda s: (take[s] - want[s], s))[: n - sum(take.values())]:
+        take[s] += 1
+    rng = random.Random(seed)
+    return [p for s in sorted(by) for p in rng.sample(by[s], take[s])]
+
+
+def more_people(hr: dict[str, dict[str, float]], used: set[str]) -> dict[str, str]:
+    """From the people in no group: ``fresh`` at random with the same mix of heart rates, then ``extra`` from the highest down."""
+    left = {p: h for p, h in hr.items() if p not in used}
+    out = dict.fromkeys(same_mix({p: stratum(h["before"], h["after"]) for p, h in left.items()}, MORE_SIZES["fresh"], SEED), "fresh")
+    high = sorted((p for p in left if p not in out), key=lambda p: (-max(left[p].values()), p))
+    return out | dict.fromkeys(high[: MORE_SIZES["extra"]], "extra")
+
+
+def save(path: Path, head: dict, groups: dict[str, str]) -> None:
+    with path.open("w", newline="") as fh:
+        fh.write("# " + json.dumps(head, sort_keys=True) + "\n")
+        w = csv.writer(fh)
+        w.writerow(["group_id", "subject_ids", "split"])
+        w.writerows([f"mcd:{p}", p, groups[p]] for p in sorted(groups))
+
+
+def more(path: Path = MORE) -> None:
+    if path.exists():
+        raise SystemExit(f"{path} exists and is locked; a new choice needs a new file name and decision")
+    used = set(read_split()) | set(json.loads((ROOT / "pilot20.json").read_text())["patient_ids"])
+    save(path, {"dataset": "mcd_rppg", "revision": REVISION, "seed": SEED, "groups_per_split": MORE_SIZES,
+                "from": "people in no group of mcd_v1.csv and not in the D94 pilot", "extra": "highest device reading of the two"}, more_people(readings(), used))
+
+
+def split(path: Path = SPLIT) -> None:
+    if path.exists():
+        raise SystemExit(f"{path} exists and is locked; a new choice needs a new file name and decision")
+    pilot = set(json.loads((ROOT / "pilot20.json").read_text())["patient_ids"])
+    st = {p: stratum(h["before"], h["after"]) for p, h in readings().items() if p not in pilot}
     groups = make_split(st, SIZES, SEED)
     count: dict[str, dict[str, int]] = defaultdict(lambda: dict.fromkeys(SIZES, 0))
     for p, g in groups.items():
         count[st[p]][g] += 1
     head = {"dataset": "mcd_rppg", "revision": REVISION, "seed": SEED, "groups_per_split": SIZES,
             "groups_per_stratum_and_split": dict(sorted(count.items())), "pilot": "the 20 D94 people: development only, in no group"}
-    with path.open("w", newline="") as fh:
-        fh.write("# " + json.dumps(head, sort_keys=True) + "\n")
-        w = csv.writer(fh)
-        w.writerow(["group_id", "subject_ids", "split"])
-        w.writerows([f"mcd:{p}", p, groups[p]] for p in sorted(groups))
+    save(path, head, groups)
 
 
 def read_split(path: Path = SPLIT) -> dict[str, str]:
@@ -92,8 +134,8 @@ def read_split(path: Path = SPLIT) -> dict[str, str]:
 
 
 def wanted(groups: dict[str, str]) -> list[str]:
-    """Files to fetch: validation people first, then training, then test; small files before videos."""
-    order = sorted(groups, key=lambda p: (("val", "train", "test").index(groups[p]), p))
+    """Files to fetch: validation people first, then training, then test, then the groups of D114; small files before videos."""
+    order = sorted(groups, key=lambda p: (("val", "train", "test", "fresh", "extra").index(groups[p]), p))
     small, big = [], []
     for p in order:
         for s in ("before", "after"):
@@ -175,7 +217,7 @@ def fetch(name: str, stop: threading.Event, done: list[int], tries: int = 8) -> 
 
 
 def download(workers: int) -> int:
-    names = [n for n in wanted(read_split()) if not (ROOT / n).exists()]
+    names = [n for n in wanted(read_split() | (read_split(MORE) if MORE.exists() else {})) if not (ROOT / n).exists()]
     for n in names:
         (ROOT / n).parent.mkdir(parents=True, exist_ok=True)
     print(f"{len(names)} files to fetch", flush=True)
@@ -202,11 +244,11 @@ def download(workers: int) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("stage", choices=("split", "download"))
+    ap.add_argument("stage", choices=("split", "more", "download"))
     ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args(argv)
-    if a.stage == "split":
-        split()
+    if a.stage != "download":
+        {"split": split, "more": more}[a.stage]()
         return 0
     use_ipv4()
     return download(a.workers)

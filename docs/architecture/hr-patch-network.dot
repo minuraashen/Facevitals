@@ -1,0 +1,43 @@
+digraph HrPatchNetwork {
+ graph [rankdir=TB,bgcolor="white",pad=.3,nodesep=.35,ranksep=.42,compound=true,labeljust=l,label="FaceVitals | Patch network (in the app, D113 to D115): a trained network in place of CHROM and POS",labelloc=t,fontsize=20,fontname="DejaVu Sans"];
+ node [shape=box,style="rounded,filled",fillcolor="#e8f0fb",color="#52749c",fontname="DejaVu Sans",fontsize=11,margin=".17,.10"];
+ edge [color="#687b90",arrowsize=.65,fontname="DejaVu Sans",fontsize=9];
+
+ IN [label="Recorded RGB face video, 30 s (the method of the main app)\nat least 20 pictures per second in every 10 s, steady light"];
+
+ subgraph cluster_face {
+  label="Step 1: Find the face"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  T [label="Same face finding and tracking as F1+\n478 face points in every frame"];
+  A [label="Turn, move and resize the face\nso that eyes and mouth are always in the same place"];
+  T->A;
+ }
+
+ subgraph cluster_colour {
+  label="Step 2: Measure"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  P [label="6 x 6 = 36 face patches\nmean RGB of each, per frame",fillcolor="#dcfce7",color="#3f8f5b"];
+  M [label="Background colour, head position,\nsize, tilt and turn, per frame",fillcolor="#fef3c7",color="#b58b2a"];
+ }
+
+ C [label="15 even samples per second\nchange against the 2 s around each moment (steady brightness does not matter)"];
+
+ subgraph cluster_net {
+  label="Step 3: The network (76,911 trained numbers)"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
+  F [label="The same 16 small filters on every patch",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
+  W [label="Choose the patches with a good pulse\n4 different weightings of the 36 patches",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
+  X [label="Filters over time (about 6 s)\nmake one clean pulse signal",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
+  S [label="Spectrum of each 10 s, every 1 s (21 in 30 s)"];
+  H [label="Score for every heart rate, 42–180 bpm\nfrom the spectrum around it, at half and at double\nthe network is not told which rate it scores",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
+  F->W->X->S->H;
+ }
+
+ V [label="Same tracking as F1+\nsmooth heart-rate path over time"];
+ Q [label="Median of the track = heart rate\nIs the network sure of it? limit 0.425, from the training people"];
+ D [label="HEART RATE",fillcolor="#bbf7d0",color="#3f8f5b",penwidth=2];
+ U [label="Not sure, please record again\nno number is shown",fillcolor="#fde2e2",color="#b45454"];
+
+ L [label="Training only\nfinger pulse = the right answer for every 10 s\nsped-up and slowed-down copies, recordings without a pulse\nnever an input of the network",style="rounded,dashed,filled",fillcolor="#f3f4f6",color="#9ca3af",fontcolor="#4b5563"];
+
+ IN->T; A->P; A->M; P->C; M->C; C->F; C->X [label="  background and movement",tailport=e,headport=e]; H->V->Q; Q->D [label="  yes"]; Q->U [label="  no"];
+ L->H [style=dashed,color="#9ca3af",constraint=false];
+ S->L [style=invis];
+}

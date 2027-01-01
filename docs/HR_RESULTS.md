@@ -2,7 +2,69 @@
 
 Made 2026-12-30 with `python -m facevitals.benchmarks.hr_table`. To be replaced by final results after the larger MCD-rPPG download.
 
-All methods here are fixed formulas with **no model training**, except the small MLP (one table, marked). MAE and RMSE are in bpm (lower is better). r is Pearson correlation. "Within" is the share of results at most 5 or 10 bpm from the reference.
+All methods here are fixed formulas with **no model training**, except the small MLP and the larger patch network (own tables, marked). MAE and RMSE are in bpm (lower is better). r is Pearson correlation. "Within" is the share of results at most 5 or 10 bpm from the reference.
+
+## Patch network (step 7b, D113 to D115): best method so far, in the app
+
+A trained network (76,911 numbers) that looks at 6 x 6 face patches, in place of CHROM, POS and their fixed mix ([diagram](architecture/hr-patch-network.svg)). Rebuilt from the description in [Fail-Visible HR (2026)](<references/Wrong Readings - Fail-Visible HR on MCD-rPPG (2026).pdf>); its code is not public. F1+ v1.0 is shown without its checker.
+
+**Step 2, the one-time test on new people (2027-01-02, D114): passed.** Trained on 245 people, then tested once on 50 people used for nothing before, and on UBFC. F1+ v1.0 without its checker.
+
+| Test | Number (people) | Average error, F1+ v1.0 (bpm) | Average error, network (bpm) | Wrong by more than 10 bpm, F1+ | Wrong by more than 10 bpm, network |
+|---|---|---|---|---|---|
+| 30 s pieces, all | 550 (50) | 2.47 | **0.56** | 6.7 % | 0.2 % |
+| below 90 bpm | 374 (46) | 1.35 | **0.47** | 2.1 % | 0.0 % |
+| 90 bpm or more | 176 (31) | 4.87 | **0.76** | 16.5 % | 0.6 % |
+| 105 bpm or more | 26 (6) | 13.71 | **0.47** | 46.2 % | 0.0 % |
+| Pieces played 1.5 times as fast | 242 (49) | 14.70 | **0.63** | 24.4 % | 0.4 % |
+| Full videos (about 3 min) | 100 (50) | 1.41 | **0.37** | 4.0 % | 0.0 % |
+| UBFC, full videos | 19 | 1.97 | 2.03 | 0.0 % | 0.0 % |
+
+**All metrics of the same test.** MAE is the average error.
+
+| Test | Method | Number | MAE (bpm) | RMSE (bpm) | Pearson r | Within 5 bpm | Within 10 bpm |
+|---|---|---|---|---|---|---|---|
+| 30 s pieces, all results | **Patch network** | 550 | **0.56** | **1.83** | **0.990** | **99.5 %** | **99.8 %** |
+|  | F1+ v1.0 | 550 | 2.47 | 6.23 | 0.884 | 88.5 % | 93.3 % |
+| 30 s pieces, only the results each method shows | **Patch network** | 543 | **0.47** | **0.73** | **0.998** | **99.8 %** | **100.0 %** |
+|  | F1+ v1.0 with its checker | 483 | 1.05 | 2.30 | 0.983 | 97.3 % | 99.2 % |
+| Full videos (about 3 min) | **Patch network** | 100 | **0.37** | **0.53** | **0.999** | **100.0 %** | **100.0 %** |
+|  | F1+ v1.0 | 100 | 1.41 | 3.17 | 0.973 | 92.0 % | 96.0 % |
+| UBFC, full videos | **Patch network** | 19 | **2.03** | **3.15** | **0.993** | **89.5 %** | **100.0 %** |
+|  | F1+ v1.0 | 19 | 1.97 | 3.10 | 0.992 | 89.5 % | 100.0 % |
+
+The same 550 pieces when each method may say "not sure":
+
+| Method with its own check | Not shown | Wrong by more than 10 bpm among the shown | Average error of the shown (bpm) | Good results not shown |
+|---|---|---|---|---|
+| F1+ v1.0 with its checker | 12.2 % | 0.8 % | 1.05 | 3.5 % |
+| **Patch network** | **1.3 %** | **0.0 %** | **0.47** | **0.9 %** |
+
+- The gain over all pieces is 1.91 bpm (95 % interval by person 1.07 to 2.95). Three trainings give 0.56, 0.59, 0.55 bpm, so it is not luck.
+- On UBFC it is as good as F1+, not better. The two agree within 0.6 bpm on average there, so the remaining 2 bpm probably come from the dataset's own answer.
+- Recordings without a pulse (made on the computer) still get a number in 0.5 % of the cases (destroyed beat) and 0.0 % (camera noise only).
+- **Weakness: light that gets brighter and darker in a rhythm.** With such light simulated on 110 of the pieces (0.2, 0.5, 1 % change), 6.4, 17.3 and 16.4 % get a shown number that is wrong by more than 10 bpm; F1+ with its checker stays at 0.9 %. At 0.1 % nothing changes. The network never saw such light in training.
+- **Slow cameras are refused:** below 20 pictures per second, lost pictures can turn lamp flicker into a false pulse (pilot people: 8.9 % shown and badly wrong at 15 per second, at most 1.0 % at 20 or more).
+- Face missing for 1, 2, 3 or 5 s: average error 0.59, 0.71, 0.80, 1.13 instead of 0.56.
+- A still picture of a person (simulated, 8 people) gets no number, also with small hand movement; in light that changes in a rhythm it got one in 6 of 8.
+- The app gives the same results as this test: 550 recordings of 30 s, average error 0.56, 99.1 % within 0.5 bpm of the test.
+- Not tested yet: a real webcam session, other webcams, strong movement, poor light. Only 6 of the 50 people have pieces at 105 bpm or more.
+
+**Step 1: the 150 training people, each scored by networks that never saw them** (five groups, mean of 3 runs). One dataset and one camera.
+
+| Test | Number (people) | Average error, F1+ v1.0 (bpm) | Average error, network (bpm) | Wrong by more than 10 bpm, F1+ | Wrong by more than 10 bpm, network |
+|---|---|---|---|---|---|
+| 30 s pieces, all | 1659 (150) | 4.03 | **0.81** | 10.4 % | 1.0 % |
+| below 90 bpm | 1093 (130) | 2.48 | **0.81** | 5.2 % | 1.1 % |
+| 90 bpm or more | 566 (96) | 7.03 | **0.81** | 20.5 % | 1.0 % |
+| 105 bpm or more | 108 (23) | 16.06 | **1.69** | 43.5 % | 3.1 % |
+| Pieces played 1.5 times as fast | 744 (146) | 19.13 | **0.82** | 29.8 % | 0.4 % |
+| Full videos (about 3 min) | 300 (150) | 2.17 | **0.54** | 5.3 % | 0.7 % |
+
+- The gain over all pieces is 3.23 bpm (95 % interval by person 2.31 to 4.23).
+- Of the readings F1+ has right, the network loses at most 2.5 % in any heart-rate range (limit 5 %).
+- Trained on other people's finger pulse, its error is 14.1 bpm, so it does not just guess the usual heart rate.
+- Trained on only half of the people: 0.94 instead of 0.81; at 105 bpm or more 3.11 instead of 1.69. More people help.
 
 ## New people: 50 validation people of MCD-rPPG (2027-01-01, D106)
 
@@ -10,7 +72,7 @@ None of these people were used to design the methods. This is the fairest compar
 
 | Method, 30 s pieces (539) | MAE (bpm) | RMSE | r | Within 5 bpm | Within 10 bpm | Wrong by more than 10 bpm |
 |---|---|---|---|---|---|---|
-| **F1+ v1.0 (current best, in the app)** | **2.72** | **6.85** | **0.89** | **87.4 %** | **92.4 %** | **7.6 %** |
+| **F1+ v1.0** | **2.72** | **6.85** | **0.89** | **87.4 %** | **92.4 %** | **7.6 %** |
 | F1+ with step 1 | 3.15 | 7.91 | 0.87 | 86.3 % | 91.1 % | 8.9 % |
 | CHROM, full face (F1) | 3.88 | 8.92 | 0.81 | 83.1 % | 90.2 % | 9.8 % |
 
@@ -41,7 +103,7 @@ Before the tracker fix, 2148 of the 2206 pieces and 390 of the 400 videos had a 
 
 Neither try is clearly better over all pieces (95 % intervals: -1.15 to +0.86 and -0.51 to +0.72).
 
-**The second MLP only as a checker of F1+** (in the app since 2027-01-01, D112; its fair test on the final test people is still to come): the F1+ result is shown if the MLP agrees within 5 bpm and is sure enough, otherwise the app says "Not sure, please record again".
+**The second MLP only as a checker of F1+** (in the app from 2027-01-01 until the patch network took the place of F1+, D112, D115; its fair test on the final test people was not done): the F1+ result is shown if the MLP agrees within 5 bpm and is sure enough, otherwise the app says "Not sure, please record again".
 
 | 30 s pieces | Number | Wrong by more than 10 bpm, now | With the checker | Not shown | Average error, now | With the checker |
 |---|---|---|---|---|---|---|

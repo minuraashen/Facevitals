@@ -12,7 +12,8 @@ windows are left, there is no result.
 
 Step 1 is in ``step1.py`` (not kept). Whether the result is safe to show is decided by ``checker.py`` (D112).
 
-Chosen on 20 MCD-rPPG people; on 50 new ones it was better than F1-CHROM (D106). The method of the app (D107).
+Chosen on 20 MCD-rPPG people; on 50 new ones it was better than F1-CHROM (D106). The method of the app (D107) until
+the patch network took its place (D115); the app still uses it for the small live values.
 """
 
 from __future__ import annotations

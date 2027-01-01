@@ -3,7 +3,7 @@ digraph HrF1PlusV11 {
  node [shape=box,style="rounded,filled",fillcolor="#e8f0fb",color="#52749c",fontname="DejaVu Sans",fontsize=11,margin=".17,.10"];
  edge [color="#687b90",arrowsize=.65,fontname="DejaVu Sans",fontsize=9];
 
- IN [label="Recorded RGB face video\n(experiment, not kept; the main app uses F1+ v1.0)"];
+ IN [label="Recorded RGB face video\n(experiment, not kept)"];
 
  subgraph cluster_face {
   label="Step 1: Find the face"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";

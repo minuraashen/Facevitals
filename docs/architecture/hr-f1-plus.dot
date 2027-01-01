@@ -1,9 +1,9 @@
 digraph HrF1Plus {
- graph [rankdir=TB,bgcolor="white",pad=.3,nodesep=.35,ranksep=.42,compound=true,labeljust=l,label="FaceVitals | F1+ v1.0 with its checker (in the app, D107 + D112) = F1-CHROM + POS + tracking",labelloc=t,fontsize=20,fontname="DejaVu Sans"];
+ graph [rankdir=TB,bgcolor="white",pad=.3,nodesep=.35,ranksep=.42,compound=true,labeljust=l,label="FaceVitals | F1+ v1.0 with its checker (D96, D112; in the app until D115) = F1-CHROM + POS + tracking",labelloc=t,fontsize=20,fontname="DejaVu Sans"];
  node [shape=box,style="rounded,filled",fillcolor="#e8f0fb",color="#52749c",fontname="DejaVu Sans",fontsize=11,margin=".17,.10"];
  edge [color="#687b90",arrowsize=.65,fontname="DejaVu Sans",fontsize=9];
 
- IN [label="Recorded RGB face video\n(the method of the main app)"];
+ IN [label="Recorded RGB face video"];
 
  subgraph cluster_face {
   label="Step 1: Find the face"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";

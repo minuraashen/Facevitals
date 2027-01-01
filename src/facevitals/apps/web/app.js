@@ -4,7 +4,7 @@
   const TICKS = 30, SHOW_PROCESSING_MS = 800;
   const NONE = 'No result this time';
   const FIXES = [ // [part of the problem, title, reason, what helps]
-    ['Not sure', 'Not sure, please record again', 'Your pulse was not clear enough, so we don’t show a heart rate.', 'Use even light on your face, keep still and don’t talk.'],
+    ['Not sure', 'Not sure, please record again', 'Your pulse was not clear enough, so we don’t show a heart rate.', 'Use steady, even light on your face, keep still and don’t talk.'],
     ['Face out of view', NONE, 'Your face was out of view for too long.', 'Put the camera at eye level and keep your face inside the oval.'],
     ['too short', NONE, 'The recording was too short.', 'Stay on this page until the ring is full.'],
     ['too slow', NONE, 'The camera was too slow.', 'Close other apps that use the camera and add more light.'],
@@ -59,7 +59,7 @@
     text('waiting', s.error ? 'Camera off' : s.video ? 'Recorded video' : 'Starting the camera');
     document.body.classList.toggle('mirror', !s.video);
     text('intro', s.video ? `Uses the whole ${total}-second video.`
-      : `Face the camera in even light. Keep still and don’t talk for ${total} seconds.`);
+      : `Face the camera in steady, even light. Keep still and don’t talk for ${total} seconds.`);
     const n = s.state === 'recording' ? Math.floor(s.elapsed / s.total * TICKS) : 0;
     $('ring').style.strokeDasharray = '0.62 0.38 '.repeat(n) + '0 30';
     text('left', Math.max(0, Math.ceil(s.total - s.elapsed)));
