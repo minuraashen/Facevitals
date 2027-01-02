@@ -9,6 +9,7 @@
 - `hr-f1-plus.mmd` / `.dot` / `.svg`: F1+ v1.0 (D96), F1-CHROM plus POS and tracking, with its checker (D112), drawn from `src/facevitals/methods/f1_plus/core.py` and `checker.py`. Better than F1-CHROM on 50 new people (D106); in the browser app until D115. Purple: the parts added to F1.
 - `hr-f1-plus-v1.1.mmd` / `.dot` / `.svg`: F1+ v1.1 (D97), v1.0 plus a movement check, drawn from `src/facevitals/methods/f1_plus/core.py` and `movement.py`. Tested, not adopted. Purple: the new check; yellow: movement measurements.
 - `hr-f1-plus-step1.svg` (SVG only): not kept (D107): F1+ v1.0 plus improvement step 1 (D98), dividing out the usual background pattern, drawn from `src/facevitals/methods/f1_plus/step1.py`. Passed on the development videos, not confirmed on 50 new people (D106). Purple: the new part; yellow: its fixed input.
+- `hr-patch-network-simple.svg` (SVG only, edited by hand): the method of the browser app in four simple steps, for a quick overview; the exact version is the next one.
 - `hr-patch-network.mmd` / `.dot` / `.svg`: the larger patch network (D113, D114), **the method of the browser app (D115)**, drawn from `src/facevitals/methods/patch_net/core.py`. It takes the place of CHROM, POS and their mix; face finding, tracking and median are those of F1+. Purple: trained parts; yellow: background and head movement; dashed grey: training only.
 - `module-map.mmd` / `.dot` / `.svg`: Round 1 code modules (folders) in data-flow order, used to divide implementation work; work packages are in `docs/archive/round1/ROUND1_WORKPLAN.md`.
 

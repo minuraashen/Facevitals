@@ -18,14 +18,14 @@ digraph HrPatchNetwork {
   M [label="Background colour, head position,\nsize, tilt and turn, per frame",fillcolor="#fef3c7",color="#b58b2a"];
  }
 
- C [label="15 even samples per second\nchange against the 2 s around each moment (steady brightness does not matter)"];
+ C [label="15 even samples per second\nhow much each colour changes against the 2 s around it"];
 
  subgraph cluster_net {
   label="Step 3: The network (76,911 trained numbers)"; fontname="DejaVu Sans"; fontsize=13; style="rounded"; color="#b8c7d9";
-  F [label="The same 16 small filters on every patch",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
-  W [label="Choose the patches with a good pulse\n4 different weightings of the 36 patches",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
-  X [label="Filters over time (about 6 s)\nmake one clean pulse signal",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
-  S [label="Spectrum of each 10 s, every 1 s (21 in 30 s)"];
+  F [label="The same small filters on every patch\n3 layers, 16 signals from each patch",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
+  W [label="Choose the patches with a good pulse\nfrom their signals, steady colour and place\n4 different weightings of the 36 patches",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
+  X [label="Filters over time (4 layers, about 6 s)\nmake 2 clean pulse signals",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
+  S [label="Spectrum of both signals for each 10 s, every 1 s (21 in 30 s)"];
   H [label="Score for every heart rate, 42–180 bpm\nfrom the spectrum around it, at half and at double\nthe network is not told which rate it scores",fillcolor="#ede4fb",color="#7a52b3",penwidth=2];
   F->W->X->S->H;
  }

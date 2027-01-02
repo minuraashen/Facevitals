@@ -9,12 +9,12 @@ flowchart TD
     end
     A --> P
     A --> M
-    P --> C["15 even samples per second<br/>change against the 2 s around each moment (steady brightness does not matter)"]
+    P --> C["15 even samples per second<br/>how much each colour changes against the 2 s around it"]
     M --> C
     subgraph S3["Step 3: The network (76,911 trained numbers)"]
-        F["The same 16 small filters on every patch"] --> W["Choose the patches with a good pulse<br/>4 different weightings of the 36 patches"]
-        W --> X["Filters over time (about 6 s)<br/>make one clean pulse signal"]
-        X --> S["Spectrum of each 10 s, every 1 s (21 in 30 s)"]
+        F["The same small filters on every patch<br/>3 layers, 16 signals from each patch"] --> W["Choose the patches with a good pulse<br/>from their signals, steady colour and place<br/>4 different weightings of the 36 patches"]
+        W --> X["Filters over time (4 layers, about 6 s)<br/>make 2 clean pulse signals"]
+        X --> S["Spectrum of both signals for each 10 s, every 1 s (21 in 30 s)"]
         S --> H["Score for every heart rate, 42-180 bpm<br/>from the spectrum around it, at half and at double<br/>the network is not told which rate it scores"]
     end
     C --> F
